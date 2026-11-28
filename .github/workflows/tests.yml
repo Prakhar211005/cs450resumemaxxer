@@ -31,3 +31,43 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  e2e:
+    # Browser walkthrough (frontend/e2e/walkthrough.mjs) against the real API,
+    # with no Anthropic key: alignment shows -1 and bullets aren't rewritten.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Start the API and the frontend
+        run: |
+          nohup uvicorn resume_maxxer.api:app --port 8000 > api.log 2>&1 &
+          echo "VITE_API_BASE_URL=http://localhost:8000" > frontend/.env
+          (cd frontend && nohup npx vite --port 5173 --strictPort > ../vite.log 2>&1 &)
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8000/api/status > /dev/null
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 http://localhost:5173 > /dev/null
+      - run: npm run e2e
+        working-directory: frontend
+      - name: Keep screenshots and server logs when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: |
+            frontend/e2e/shots/
+            api.log
+            vite.log

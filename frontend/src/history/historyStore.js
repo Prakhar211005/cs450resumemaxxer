@@ -29,7 +29,10 @@ const KEY = "resume-maxxer.history";
 
 function read() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? [];
+    const list = JSON.parse(localStorage.getItem(KEY));
+    // Skip entries that were damaged or written by an older version, so one bad
+    // entry can't take down the History or Results page.
+    return Array.isArray(list) ? list.filter((s) => s?.id && s.evaluation?.entries) : [];
   } catch {
     return [];
   }
@@ -84,6 +87,20 @@ export async function addSubmission({ fileName, jobDescription, resumeText, revi
   }
   write(list);
   return submission;
+}
+
+/**
+ * Change a saved submission in place (the Results page uses this to keep
+ * per-bullet choices). `change` receives a copy and returns the new version.
+ * @returns {Promise<Submission|null>}
+ */
+export async function updateSubmission(id, change) {
+  const list = read();
+  const index = list.findIndex((s) => s.id === id);
+  if (index === -1) return null;
+  list[index] = change(structuredClone(list[index]));
+  write(list);
+  return list[index];
 }
 
 export async function deleteSubmission(id) {

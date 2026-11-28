@@ -1,21 +1,22 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { IncompatibleFileError } from "../api/client.js";
+import { IncompatibleFileError, getStatus } from "../api/client.js";
 import { useUpload } from "../context/UploadContext.jsx";
 
-const STEPS = [
-  "Reading your resume",
-  "Grading alignment with the job",
-  "Splitting it into sections",
-  "Rewriting and fact-checking bullets",
-  "Scoring clarity",
-];
+function formatSeconds(seconds) {
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
 
 export default function LoadingPage() {
   const navigate = useNavigate();
-  const { file, usePrimary, pending, setPending, setRejection, reset } = useUpload();
-  const [step, setStep] = useState(0);
+  const { file, usePrimary, pending, setPending, progress, setRejection, reset } = useUpload();
   const [error, setError] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [llmConfigured, setLlmConfigured] = useState(null); // null until the server says; avoids a wrong estimate flashing
+
+  useEffect(() => {
+    getStatus().then((s) => setLlmConfigured(Boolean(s.llmConfigured))).catch(() => setLlmConfigured(true));
+  }, []);
 
   // The request was started by the Upload page; this only waits for it. Cleanup
   // ignores a stale result instead of aborting, so React StrictMode's double
@@ -23,7 +24,8 @@ export default function LoadingPage() {
   useEffect(() => {
     if (!pending) return;
     let active = true;
-    const ticker = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 700);
+    const started = Date.now();
+    const clock = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
 
     pending.promise
       .then((submission) => {
@@ -40,11 +42,11 @@ export default function LoadingPage() {
         }
         setError(err.message || "Something went wrong.");
       })
-      .finally(() => clearInterval(ticker));
+      .finally(() => clearInterval(clock));
 
     return () => {
       active = false;
-      clearInterval(ticker);
+      clearInterval(clock);
     };
   }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -69,15 +71,38 @@ export default function LoadingPage() {
     );
   }
 
+  // Progress comes from the API as each step finishes (see evaluate.py).
+  const percent = progress ? Math.round((progress.done / Math.max(progress.total, 1)) * 100) : 0;
+  const label = progress?.label ?? "Uploading your resume";
+
   return (
     <section className="narrow center">
-      <div className="spinner" aria-label="Loading" />
       <h1>Evaluating {usePrimary ? "your primary resume" : file?.name}</h1>
-      <ol className="steps">
-        {STEPS.map((label, i) => (
-          <li key={label} className={i < step ? "done" : i === step ? "active" : ""}>{label}</li>
-        ))}
-      </ol>
+      <p className="muted">
+        {llmConfigured === null ? "" : llmConfigured ? "This usually takes 30 to 60 seconds. " : "This takes a few seconds. "}
+        You can leave this page open.
+      </p>
+
+      <div className="progress">
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-label="Evaluation progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`${percent}%: ${label}`}
+        >
+          <div className="progress-fill" style={{ width: `${Math.max(percent, 3)}%` }} />
+        </div>
+        <div className="progress-meta">
+          <span aria-live="polite">
+            {progress ? `Step ${Math.min(progress.done + 1, progress.total)} of ${progress.total}: ${label}` : label}
+          </span>
+          <span className="muted">{formatSeconds(elapsed)}</span>
+        </div>
+      </div>
+
       <div className="actions">
         <button className="button" onClick={backToUpload}>Cancel</button>
       </div>

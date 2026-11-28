@@ -27,8 +27,11 @@ async function check(name, fn) {
   try {
     await fn();
     results.push(["PASS", name]);
+    console.log(`PASS  ${name}`); // printed as it goes, so a slow or hung run still shows where it is
   } catch (error) {
-    results.push(["FAIL", name, String(error.message || error).split("\n")[0]]);
+    const detail = String(error.message || error).split("\n")[0];
+    results.push(["FAIL", name, detail]);
+    console.log(`FAIL  ${name}  ->  ${detail}`);
   }
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
@@ -55,6 +58,7 @@ await check(WITH_KEY ? "Welcome page loads with no warning banner" : "Welcome pa
   await page.getByRole("heading", { level: 1 }).waitFor();
   const banner = await page.getByText("No Anthropic API key is set on the server").isVisible();
   expect(WITH_KEY ? !banner : banner, WITH_KEY ? "server says no key is set" : "no-key banner missing");
+  expect(await page.getByRole("link", { name: "Saved jobs" }).isVisible(), "nav should say Saved jobs (W1)");
   await page.screenshot({ path: path.join(SHOTS, "01-welcome.png"), fullPage: true });
 });
 await check("Get started goes to Upload", async () => {
@@ -71,7 +75,7 @@ await check("Short job description keeps Evaluate disabled and shows the minimum
   await jdBox().fill("Intern wanted.");
   await jdBox().blur();
   expect(await evaluateBtn().isDisabled(), "button should be disabled for a short JD");
-  expect(await page.getByText(/more characters/).isVisible(), "help text missing");
+  expect(await page.locator("#job-help").getByText(/more characters/).isVisible(), "help text missing");
 });
 await check(".txt preview shows the file text", async () => {
   await page.locator(".preview-text").getByText("Student Assistant").waitFor({ timeout: 5000 });
@@ -111,13 +115,39 @@ await check("Expand opens the preview window and Escape closes it", async () => 
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
 });
-await check("Evaluating a .docx with 'save as primary' reaches Results", async () => {
+await check("Upload page says up front how long it takes", async () => {
   await page.getByLabel(/Save this as my primary resume/).check();
   await jdBox().fill(JD);
+  const expected = WITH_KEY ? "Takes about 30 to 60 seconds." : "Takes a few seconds.";
+  await page.locator("#evaluate-help").getByText(expected).waitFor({ timeout: 5000 });
+});
+let streamBody = "";
+await check("Evaluating a .docx with 'save as primary' shows a progress bar and reaches Results", async () => {
+  // Hold the request back for a moment so the Loading page can be seen mid-way.
+  // (route.continue, not route.fetch: re-sending corrupts the binary upload.)
+  await page.route("**/api/evaluate", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  const responsePromise = page.waitForResponse((r) => r.url().endsWith("/api/evaluate"), { timeout: 180000 });
   await evaluateBtn().click();
   await page.waitForURL(/\/loading$/);
+  await page.getByRole("progressbar", { name: "Evaluation progress" }).waitFor();
+  await page.getByText(WITH_KEY ? /usually takes 30 to 60 seconds/ : /takes a few seconds/).waitFor({ timeout: 5000 });
+  await page.screenshot({ path: path.join(SHOTS, "03b-loading.png") });
+  const response = await responsePromise;
   await waitResults();
+  streamBody = await response.text();
+  await page.unroute("**/api/evaluate");
   firstId = page.url().split("/results/")[1];
+});
+await check("Progress comes from the API: streamed steps end at 100% before the result", async () => {
+  const events = streamBody.split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+  const progress = events.filter((e) => e.type === "progress");
+  expect(progress.length >= 5, `expected at least 5 progress events, got ${progress.length}`);
+  expect(progress.some((e) => e.label.startsWith("Rewriting ")), "no per-entry rewrite step");
+  expect(progress.at(-1).done === progress.at(-1).total, "last progress event isn't 100%");
+  expect(events.at(-1).type === "result", "stream didn't end with the result");
 });
 if (WITH_KEY) {
   await check("Results: alignment is a real 0-100 grade with keywords and a summary", async () => {
@@ -138,7 +168,7 @@ if (WITH_KEY) {
 } else {
   await check("Results: alignment shows Unable to score / -1 without a key", async () => {
     expect(await page.getByText("Unable to score").isVisible(), "unscorable text missing");
-    expect(await page.getByText("Score: -1").isVisible(), "-1 caption missing");
+    expect(await page.getByText("Not graded (score: -1)").isVisible(), "-1 caption missing");
     expect(await page.getByText(/No Anthropic API key is set, so alignment could not be graded/).first().isVisible(), "reason missing");
   });
   await check("Results: original bullets, warnings, Primary badge", async () => {
@@ -176,19 +206,123 @@ await check("Advice renders markdown (numbered list, bold, quote) without raw sy
   expect(!/\*\*|##|^>/m.test(text), "raw markdown symbols shown: " + text);
   await page.screenshot({ path: path.join(SHOTS, "04b-advice.png"), fullPage: true });
 });
-await check("Download revised .docx produces a Word file", async () => {
+await check("Download PDF is the main button and produces a PDF", async () => {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 15000 }),
-    page.getByRole("button", { name: "Download revised .docx" }).click(),
+    page.getByRole("button", { name: "Download PDF" }).click(),
+  ]);
+  const saved = path.join(SHOTS, "downloaded.pdf");
+  await download.saveAs(saved);
+  expect(download.suggestedFilename() === "resume.pdf", `file name ${download.suggestedFilename()}`);
+  expect(fs.readFileSync(saved).subarray(0, 4).toString() === "%PDF", "not a PDF");
+});
+await check("The format menu offers Word and plain text, and closes on Escape", async () => {
+  const toggle = page.getByRole("button", { name: "More download formats" });
+  await toggle.click();
+  expect((await toggle.getAttribute("aria-expanded")) === "true", "menu didn't open");
+  await page.getByRole("menuitem", { name: "Plain text (.txt)" }).waitFor();
+  await page.screenshot({ path: path.join(SHOTS, "04c-download-menu.png") });
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  await toggle.click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15000 }),
+    page.getByRole("menuitem", { name: "Word (.docx)" }).click(),
   ]);
   const saved = path.join(SHOTS, "downloaded.docx");
   await download.saveAs(saved);
   expect(fs.readFileSync(saved).subarray(0, 2).toString() === "PK", "not a .docx (zip) file");
 });
+
+// --- W2 / W3: review each bullet ----------------------------------------
+const EDITED = "Organized 1,200 circulation records for the University Library";
+const firstRow = () => page.locator(".bullet-row").first();
+if (!WITH_KEY) {
+  await check("W2: Regenerate is disabled without a key and says why", async () => {
+    const button = firstRow().getByRole("button", { name: "Regenerate" });
+    expect(await button.isDisabled(), "Regenerate should be disabled");
+    expect((await button.getAttribute("title")).includes("API key"), "no reason given");
+  });
+}
+await check("W3: each bullet lists the clarity checks it fails in plain words", async () => {
+  await firstRow().locator(".issues summary").click();
+  expect(await firstRow().getByText(/Add a number if you have a real one/).isVisible(), "plain-language help missing");
+});
+await check("W2: editing a bullet re-checks it and flags a new number in plain words", async () => {
+  await firstRow().getByRole("button", { name: "Edit" }).click();
+  await firstRow().locator("textarea").fill(EDITED);
+  await firstRow().getByRole("button", { name: "Save" }).click();
+  await firstRow().getByText("Using your edit").waitFor();
+  expect(await firstRow().getByText(EDITED).isVisible(), "edited text not shown");
+  expect(await firstRow().getByText(/"1,200" isn't in what you wrote/).isVisible(), "plain-language fact warning missing");
+  expect(await page.getByText(/\(with your changes\)/).isVisible(), "clarity should note your changes");
+  expect(await page.getByText(/1 of \d+ changed · 1 still needs a fact check/).isVisible(), "review summary wrong");
+});
+await check("W2: the choice is saved in history and survives a reload", async () => {
+  await page.reload({ waitUntil: "networkidle" });
+  await firstRow().getByText("Using your edit").waitFor();
+});
+await check("W2: the .docx download uses the edited bullet", async () => {
+  const [request] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/export/pdf")),
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download PDF" }).click(),
+  ]);
+  const sent = JSON.parse(request.postData()).resume;
+  const bullets = [...sent.experience, ...sent.projects].flatMap((e) => e.bullets);
+  expect(bullets.includes(EDITED), "edited bullet not in the download");
+  expect(!bullets.includes("organized circulation records"), "original bullet still in the download");
+});
+await check("W2: the plain-text download contains the edited bullet", async () => {
+  await page.getByRole("button", { name: "More download formats" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Plain text (.txt)" }).click(),
+  ]);
+  const saved = path.join(SHOTS, "downloaded.txt");
+  await download.saveAs(saved);
+  const text = fs.readFileSync(saved, "utf8");
+  expect(text.includes(`- ${EDITED}`), "edited bullet not in the .txt");
+  expect(text.includes("EXPERIENCE"), "section headings missing");
+});
+await check("W2: Use original, then Use rewrite, switch back", async () => {
+  await firstRow().getByRole("button", { name: "Use original" }).click();
+  await firstRow().getByText("Using your original").waitFor();
+  await firstRow().getByRole("button", { name: "Use rewrite" }).click();
+  await firstRow().getByText("Using the rewrite").waitFor();
+  expect(await page.getByText(/0 of \d+ changed/).isVisible(), "summary should show no changes");
+});
+
 await check("Reuse job description fills the Upload form", async () => {
   await page.getByRole("button", { name: "Reuse job description" }).click();
   await page.waitForURL(/\/upload$/);
   expect((await jdBox().inputValue()) === JD, "JD not filled");
+});
+
+// --- W4: the Upload form survives a reload -------------------------------
+await check("W1: Evaluate says what's missing instead of just greying out", async () => {
+  await page.getByLabel(/Upload a file/).check();
+  expect(await page.getByText("To continue, add your resume.").isVisible(), "missing-step hint not shown");
+});
+await check("W4: job description, file name and 'save as primary' survive a reload", async () => {
+  await pick("resume.txt");
+  await page.getByLabel(/Save this as my primary resume/).check();
+  await page.reload({ waitUntil: "networkidle" });
+  expect((await jdBox().inputValue()) === JD, "job description lost on reload");
+  expect(await page.locator(".dropzone").getByText("Choose resume.txt again").isVisible(), "file reminder missing");
+  expect(await page.getByText("To continue, choose resume.txt again.").isVisible(), "hint should name the file");
+  await pick("resume.txt");
+  expect(await page.getByLabel(/Save this as my primary resume/).isChecked(), "'save as primary' lost on reload");
+  await page.getByLabel(/Save this as my primary resume/).uncheck();
+});
+await check("W1: a server that can't be reached gets a plain message, not 'Failed to fetch'", async () => {
+  await page.route("**/api/evaluate", (route) => route.abort("connectionrefused"));
+  await evaluateBtn().click();
+  await page.getByText(/Couldn't reach the Resume Maxxer server/).waitFor();
+  expect(await page.getByText(/Failed to fetch/).count() === 0, "raw browser error shown");
+  await page.unroute("**/api/evaluate");
+  await page.getByRole("button", { name: "Back to upload" }).click();
+  await page.waitForURL(/\/upload$/);
 });
 
 // --- 4. Primary resume re-check -------------------------------------------
@@ -206,6 +340,7 @@ await check("History lists both submissions with the primary card", async () => 
   await go("/history");
   await page.getByText("2 of 30 saved on this device only.").waitFor();
   expect(await page.locator(".primary-card").isVisible(), "primary card missing");
+  if (!WITH_KEY) expect(await page.getByText("Not graded (-1)").first().isVisible(), "history should say Not graded (W1)");
   await page.screenshot({ path: path.join(SHOTS, "05-history.png"), fullPage: true });
 });
 await check("History survives a page reload", async () => {
@@ -320,16 +455,15 @@ await check("Dark mode renders", async () => {
   await page.screenshot({ path: path.join(SHOTS, "09-results-dark.png"), fullPage: true });
 });
 
-await check("Each evaluation sent exactly one request (4 evaluations)", async () => {
-  expect(evaluateRequests === 4, `expected 4 POST /api/evaluate, saw ${evaluateRequests}`);
+await check("Each evaluation sent exactly one request (5 attempts, one deliberately cut off)", async () => {
+  expect(evaluateRequests === 5, `expected 5 POST /api/evaluate, saw ${evaluateRequests}`);
 });
 await check("No console or page errors during the walkthrough", async () => {
-  const real = consoleErrors.filter((e) => !/status of 422|status of 400|requestfailed: GET blob:/.test(e)); // expected API rejections
+  const real = consoleErrors.filter((e) => !/status of 422|status of 400|requestfailed: GET blob:|requestfailed: POST \S+\/api\/evaluate net::ERR_CONNECTION_REFUSED|Failed to load resource: net::ERR_CONNECTION_REFUSED/.test(e)); // expected API rejections
   expect(real.length === 0, real.join(" | "));
 });
 
 await browser.close();
-for (const [status, name, detail] of results) console.log(`${status}  ${name}${detail ? `  ->  ${detail}` : ""}`);
 const failed = results.filter((r) => r[0] === "FAIL").length;
 console.log(`\n${results.length - failed}/${results.length} passed`);
 if (consoleErrors.length) console.log("Console:", consoleErrors);

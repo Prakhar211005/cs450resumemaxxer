@@ -1,23 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useUpload } from "../context/UploadContext.jsx";
+import BulletRow from "../components/BulletRow.jsx";
+import DownloadMenu from "../components/DownloadMenu.jsx";
 import Markdown from "../components/Markdown.jsx";
 import ScoreCard from "../components/ScoreCard.jsx";
-import { UNSCORABLE, downloadRevised } from "../api/client.js";
-import { clearPrimary, getSubmission, setPrimary } from "../history/historyStore.js";
+import { UNSCORABLE, getStatus } from "../api/client.js";
+import { clearPrimary, getSubmission, setPrimary, updateSubmission } from "../history/historyStore.js";
+import { clarityOf, reviewCounts } from "../review/bulletReview.js";
 
 function Advice({ text }) {
   if (!text?.trim()) return <p className="muted">No writing advice is available for this submission.</p>;
   return <Markdown text={text} />;
 }
 
-function clarityCaption(before, after) {
+function clarityCaption(before, after, edited) {
   if (before == null) return "How direct and specific your bullets are";
+  const suffix = edited ? " (with your changes)" : "";
   const b = Math.round(before * 100);
   const a = Math.round(after * 100);
-  if (a > b) return `Up from ${b}% in your original bullets`;
-  if (a < b) return `Down from ${b}% in your original bullets`;
-  return "Same as your original bullets";
+  if (a > b) return `Up from ${b}% in your original bullets${suffix}`;
+  if (a < b) return `Down from ${b}% in your original bullets${suffix}`;
+  return `Same as your original bullets${suffix}`;
 }
 
 function Chips({ items, kind }) {
@@ -30,9 +34,13 @@ export default function ResultsPage() {
   const { setJobDescription } = useUpload();
   const [submission, setSubmission] = useState(undefined); // undefined = loading, null = missing
   const [actionError, setActionError] = useState("");
+  const [canRegenerate, setCanRegenerate] = useState(false);
 
   const load = () => getSubmission(id).then(setSubmission);
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    getStatus().then((s) => setCanRegenerate(Boolean(s.llmConfigured))).catch(() => setCanRegenerate(false));
+  }, []);
 
   if (submission === undefined) return <p className="muted">Loading…</p>;
   if (submission === null) {
@@ -59,7 +67,19 @@ export default function ResultsPage() {
     }
   };
 
-  const download = () => downloadRevised(submission).catch((err) => setActionError(err.message));
+
+  // Save one bullet's choice into this submission in local history.
+  const saveBullet = async (entryIndex, bulletIndex, next) => {
+    const saved = await updateSubmission(submission.id, (s) => {
+      s.evaluation.entries[entryIndex].bullets[bulletIndex] = next;
+      return s;
+    });
+    if (!saved) throw new Error("This submission is no longer in your history.");
+    setSubmission(saved);
+  };
+
+  const liveClarity = clarityOf(ev.entries);
+  const counts = reviewCounts(ev.entries);
 
   return (
     <section>
@@ -75,8 +95,8 @@ export default function ResultsPage() {
           <button className="button" onClick={() => { setJobDescription(submission.jobDescription); navigate("/upload"); }}>
             Reuse job description
           </button>
-          <button className="button" onClick={download}>Download revised .docx</button>
-          <Link to="/" className="button primary">Return to welcome page</Link>
+          <Link to="/" className="button">Return to welcome page</Link>
+          <DownloadMenu submission={submission} onError={setActionError} />
         </div>
       </div>
       {actionError && <p className="notice error">{actionError}</p>}
@@ -92,20 +112,20 @@ export default function ResultsPage() {
           label="Job alignment (graded by the model)"
           percent={scored ? alignment.score : null}
           display={`${alignment.score}/100`}
-          caption={scored ? `${alignment.band} alignment` : "Score: -1"}
+          caption={scored ? `${alignment.band} alignment` : "Not graded (score: -1)"}
         >
           {alignment.summary && <p className="score-summary">{alignment.summary}</p>}
         </ScoreCard>
         <ScoreCard
           label="Clarity"
-          percent={ev.clarityScore * 100}
-          caption={clarityCaption(ev.clarityBefore, ev.clarityScore)}
+          percent={(liveClarity ?? ev.clarityScore) * 100}
+          caption={clarityCaption(ev.clarityBefore, liveClarity ?? ev.clarityScore, counts.changed > 0)}
         />
         {ev.wordingMatch && (
           <ScoreCard
             label="Wording overlap"
             percent={ev.wordingMatch.score * 100}
-            caption={`${ev.wordingMatch.band}. Shared words with the posting (TF-IDF); doesn't judge context.`}
+            caption={`${ev.wordingMatch.band}. How many words you share with the posting. A rough check; the alignment grade is the one to trust.`}
           />
         )}
       </div>
@@ -135,25 +155,28 @@ export default function ResultsPage() {
       </div>
 
       <div className="card">
-        <h2>Rewritten bullets</h2>
+        <div className="review-head">
+          <h2>Review your bullets</h2>
+          {counts.total > 0 && (
+            <p className="muted small">
+              Pick the rewrite, your original, or your own wording for each bullet. Your choices are saved and used in the download.
+              {" "}{counts.changed} of {counts.total} changed{counts.flagged > 0 ? ` · ${counts.flagged} still need${counts.flagged === 1 ? "s" : ""} a fact check` : ""}.
+            </p>
+          )}
+        </div>
         {ev.entries.length === 0 && <p className="muted">No experience or project bullets were found.</p>}
-        {ev.entries.map((entry) => (
+        {ev.entries.map((entry, entryIndex) => (
           <div key={entry.section + entry.title} className="entry">
             <h3>{entry.title} <span className="muted">· {entry.section}</span></h3>
-            {entry.bullets.map((b, i) => (
-              <div key={i} className="bullet-row">
-                <div><span className="tag">Original</span>{b.original || <span className="muted">(none)</span>}</div>
-                <div>
-                  {b.revised && b.revised === b.original ? (
-                    <><span className="tag">Revised</span><span className="muted">Unchanged</span></>
-                  ) : (
-                    <><span className="tag new">Revised</span>{b.revised || <span className="muted">(removed)</span>}</>
-                  )}
-                  {b.flags.length > 0 && (
-                    <div className="flag">Check: {b.flags.join(", ")} isn't in your original. Confirm it's true.</div>
-                  )}
-                </div>
-              </div>
+            {entry.bullets.map((b, bulletIndex) => (
+              <BulletRow
+                key={bulletIndex}
+                bullet={b}
+                entry={entry}
+                jobDescription={submission.jobDescription}
+                canRegenerate={canRegenerate}
+                onChange={(next) => saveBullet(entryIndex, bulletIndex, next)}
+              />
             ))}
           </div>
         ))}

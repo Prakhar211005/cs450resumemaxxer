@@ -15,7 +15,7 @@ const KEEP_OPTIONS = [0, 1, 3, 5, 10, 20];
 function alignmentText(ev) {
   const score = ev.alignment?.score;
   if (score == null) return "—";
-  return score === UNSCORABLE ? "-1" : `${score}/100`;
+  return score === UNSCORABLE ? "Not graded (-1)" : `${score}/100`;
 }
 
 export default function HistoryPage() {

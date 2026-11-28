@@ -145,20 +145,6 @@ textarea {
   font-size: 1.75rem; font-weight: 700;
 }
 .status-icon.error { background: var(--danger); color: var(--surface); }
-.spinner {
-  width: 48px; height: 48px; margin: 0 auto 1.5rem;
-  border: 4px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.steps { list-style: none; padding: 0; margin: 1.5rem auto 0; display: inline-block; text-align: left; }
-.steps li { padding: 0.3rem 0 0.3rem 1.75rem; position: relative; color: var(--muted); }
-.steps li::before { content: "○"; position: absolute; left: 0; }
-.steps li.active { color: var(--text); font-weight: 600; }
-.steps li.active::before { content: "●"; color: var(--accent); }
-.steps li.done::before { content: "✓"; color: var(--success); }
 
 /* Results */
 .results-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem; }
@@ -299,3 +285,48 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
   .history .row-actions { justify-content: flex-start; flex-wrap: wrap; padding-top: 0.6rem; }
 }
 .markdown li blockquote { margin: 0.35rem 0 0; }
+
+/* --- Per-bullet review (W2, W3) --- */
+.review-head { display: grid; gap: 0.25rem; margin-bottom: 0.5rem; }
+.review-head h2 { margin: 0; }
+.bullet-review { display: grid; gap: 0.4rem; align-content: start; min-width: 0; }
+.bullet-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.15rem; }
+.bullet-edit { display: grid; gap: 0.4rem; }
+.choice-original .bullet-review > .tag, .choice-edited .bullet-review > .tag { color: var(--success); }
+.issues { font-size: 0.85rem; color: var(--muted); }
+.issues summary { cursor: pointer; width: fit-content; }
+.issues summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.issues ul { margin: 0.35rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.2rem; }
+.passes { font-size: 0.85rem; color: var(--success); }
+.actions { align-items: center; }
+
+/* --- Download split button --- */
+.split-button { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; }
+.split-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split-toggle {
+  margin-left: -0.5rem; padding-inline: 0.6rem;
+  border-top-left-radius: 0; border-bottom-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
+  display: inline-flex; align-items: center;
+}
+.split-menu {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 5;
+  min-width: 190px; padding: 0.3rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  display: grid;
+}
+.split-item {
+  text-align: left; font: inherit; color: var(--text);
+  background: transparent; border: 0; border-radius: 6px; padding: 0.5rem 0.7rem; cursor: pointer;
+}
+.split-item:hover, .split-item:focus-visible { background: var(--accent-soft); outline: none; }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) { .split-menu { right: auto; left: 0; } }
+
+/* --- Loading progress (streamed from the API) --- */
+.progress { display: grid; gap: 0.5rem; margin-top: 1.75rem; text-align: left; }
+.progress-track { height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.4s ease; }
+.progress-meta { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }

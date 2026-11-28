@@ -13,15 +13,19 @@ it is never sent to or stored in the browser.
 
 from __future__ import annotations
 
+import json
 import os
+import queue
+import threading
+from collections.abc import Iterator
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from resume_maxxer import docx_export, llm, parser
-from resume_maxxer.evaluate import evaluate
+from resume_maxxer import docx_export, llm, parser, pdf_export
+from resume_maxxer.evaluate import check_bullet, evaluate
 from resume_maxxer.models import Resume
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -79,12 +83,21 @@ def evaluate_resume(
     file: UploadFile | None = File(None),
     resume_text: str = Form(""),
     file_name: str = Form(""),
-) -> dict:
+    stream: bool = Form(False),
+):
     """Evaluate an uploaded file, or already-extracted `resume_text` (the browser
     sends this when re-checking the primary resume it saved).
 
     Returns {fileName, resumeText, evaluation, revisedResume}; the browser saves
     it to its own history. Nothing is kept on the server.
+
+    With stream=true the response is newline-delimited JSON instead, one event
+    per line, so the Loading page can show real progress:
+      {"type": "progress", "done": 2, "total": 6, "label": "Writing advice"}
+      {"type": "result", ...the same body as above...}
+      {"type": "error", "status": 422, "detail": "..."}
+    Problems found before work starts (bad file, short job description) are
+    still plain HTTP errors.
 
     Status codes: 400 job description too short, 422 the resume can't be used
     (the frontend shows its Incompatible page).
@@ -98,32 +111,124 @@ def evaluate_resume(
     else:
         raise HTTPException(422, "No file was uploaded.")
 
+    def result(evaluation: dict, revised: Resume) -> dict:
+        return {
+            "fileName": name,
+            "resumeText": text,
+            "evaluation": evaluation,
+            "revisedResume": revised.to_dict(),
+        }
+
+    if stream:
+        return StreamingResponse(
+            _stream_evaluation(text, job_description, result), media_type="application/x-ndjson"
+        )
     try:
-        evaluation, revised = evaluate(text, job_description)
+        return result(*evaluate(text, job_description))
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
-    return {
-        "fileName": name,
-        "resumeText": text,
-        "evaluation": evaluation,
-        "revisedResume": revised.to_dict(),
-    }
+
+def _stream_evaluation(text: str, job_description: str, result) -> Iterator[str]:
+    """Run evaluate() in a worker thread and yield its progress as NDJSON lines."""
+    events: queue.Queue = queue.Queue()
+
+    def work() -> None:
+        try:
+            evaluation, revised = evaluate(
+                text,
+                job_description,
+                on_progress=lambda done, total, label: events.put(
+                    {"type": "progress", "done": done, "total": total, "label": label}
+                ),
+            )
+            events.put({"type": "result", **result(evaluation, revised)})
+        except ValueError as error:
+            events.put({"type": "error", "status": 422, "detail": str(error)})
+        except Exception:  # never leave the browser waiting on a dead stream
+            events.put({"type": "error", "status": 500, "detail": "Something went wrong on the server."})
+
+    threading.Thread(target=work, daemon=True).start()
+    while True:
+        event = events.get()
+        yield json.dumps(event) + "\n"
+        if event["type"] != "progress":
+            return
 
 
-class DocxRequest(BaseModel):
+class ExportRequest(BaseModel):
     resume: dict
 
 
-@app.post("/api/docx")
-def build_docx(request: DocxRequest) -> Response:
-    """Turn a revisedResume (from /api/evaluate, stored in the browser) into a .docx."""
+EXPORTS = {
+    # format: (builder, media type, file name)
+    "pdf": (lambda r: pdf_export.build_pdf(r), "application/pdf", "resume.pdf"),
+    "docx": (lambda r: docx_export.build_docx(r), DOCX_MIME, "resume.docx"),
+    "txt": (lambda r: pdf_export.build_text(r).encode("utf-8"), "text/plain; charset=utf-8", "resume.txt"),
+}
+
+
+@app.post("/api/export/{fmt}")
+def export_resume(fmt: str, request: ExportRequest) -> Response:
+    """Turn a resume (revisedResume with the student's choices, built in the
+    browser) into a .pdf, .docx, or .txt download."""
+    if fmt not in EXPORTS:
+        raise HTTPException(404, f"Unknown format: {fmt}. Use pdf, docx, or txt.")
     try:
         resume = Resume.from_dict(request.resume)
     except (TypeError, AttributeError) as error:
         raise HTTPException(400, "That resume data is not in the expected format.") from error
+    build, media_type, filename = EXPORTS[fmt]
     return Response(
-        docx_export.build_docx(resume),
-        media_type=DOCX_MIME,
-        headers={"Content-Disposition": 'attachment; filename="resume.docx"'},
+        build(resume),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.post("/api/docx")
+def build_docx(request: ExportRequest) -> Response:
+    """Older name for /api/export/docx, kept so existing callers keep working."""
+    return export_resume("docx", request)
+
+
+# --- one bullet at a time (Results page: edit, regenerate) ---------------
+
+
+class BulletRequest(BaseModel):
+    bullet: str
+    facts: list[str] = []
+    context: str = ""
+
+
+@app.post("/api/check-bullet")
+def check_one_bullet(request: BulletRequest) -> dict:
+    """Re-run the fact guard and clarity checks on a bullet the student edited."""
+    return check_bullet(request.bullet, request.facts, request.context)
+
+
+class RegenerateRequest(BaseModel):
+    original: str
+    facts: list[str] = []
+    context: str = ""
+    job_description: str = ""
+    avoid: list[str] = []  # the current rewrite(s), so the new one reads differently
+
+
+@app.post("/api/regenerate-bullet")
+def regenerate_bullet(request: RegenerateRequest) -> dict:
+    """Ask the model for a new rewrite of one original bullet.
+
+    503 without an API key (the frontend disables the button), 502 if the
+    model call fails.
+    """
+    if not request.original.strip():
+        raise HTTPException(400, "There is no original bullet to rewrite.")
+    if not llm.is_configured():
+        raise HTTPException(503, "Regenerating needs an Anthropic API key on the server.")
+    try:
+        rewritten = llm.revise_bullets([request.original], request.job_description, avoid=request.avoid)
+    except llm.LLMError as error:
+        raise HTTPException(502, str(error)) from error
+    revised = rewritten[0] if rewritten else request.original
+    return {"revised": revised, **check_bullet(revised, request.facts, request.context)}

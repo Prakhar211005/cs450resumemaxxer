@@ -24,7 +24,7 @@ export default function Layout() {
         <nav>
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/upload">Upload</NavLink>
-          <NavLink to="/prompts">Prompts</NavLink>
+          <NavLink to="/prompts">Saved jobs</NavLink>
           <NavLink to="/history">History</NavLink>
         </nav>
       </header>

@@ -14,6 +14,7 @@
 
 import { addSubmission, getPrimary } from "../history/historyStore.js";
 import { savePrompt } from "../prompts/promptStore.js";
+import { finalResume } from "../review/bulletReview.js";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 export const USING_MOCK = !API_BASE_URL;
@@ -59,11 +60,25 @@ export function jobDescriptionProblem(text) {
 /** Thrown when the backend reads the file but cannot use it (corrupt, scanned PDF, no text). */
 export class IncompatibleFileError extends Error {}
 
+export const OFFLINE_MESSAGE =
+  "Couldn't reach the Resume Maxxer server. Check that it's running (uvicorn resume_maxxer.api:app --port 8000) and try again.";
+
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options);
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, options);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error(OFFLINE_MESSAGE, { cause: error }); // the browser's "Failed to fetch" means nothing to a student
+  }
   if (response.ok) return response.status === 204 ? null : response.json();
   const body = await response.json().catch(() => ({}));
-  const message = typeof body.detail === "string" ? body.detail : `Request failed (${response.status}).`;
+  const message =
+    typeof body.detail === "string"
+      ? body.detail
+      : response.status >= 500
+        ? "Something went wrong on the server. Try again in a minute."
+        : `The request was rejected (${response.status}). Reload the page and try again.`;
   if (response.status === 422 && path === "/api/evaluate") throw new IncompatibleFileError(message);
   throw new Error(message);
 }
@@ -96,11 +111,14 @@ export async function getStatus() {
  * @property {number} clarityScore   0..1, after rewriting
  * @property {number} clarityBefore  0..1, the user's original bullets
  * @property {string} advice         markdown
- * @property {{ section: string, title: string, bullets: { original: string, revised: string, flags: string[] }[] }[]} entries
+ * @property {{ section: string, title: string, facts: string[], context: string,
+ *   bullets: { original: string, revised: string, flags: string[], issues: string[], originalIssues: string[],
+ *              choice?: "revised"|"original"|"edited", edited?: string, editedFlags?: string[], editedIssues?: string[] }[] }[]} entries
+ *   choice/edited* are added in the browser by the Results page (see review/bulletReview.js).
  * @property {string[]} warnings
  * @property {boolean} llmConfigured
  */
-export async function evaluateResume({ file, usePrimary = false, makePrimary = false, jobDescription }, signal) {
+export async function evaluateResume({ file, usePrimary = false, makePrimary = false, jobDescription }, signal, onProgress = () => {}) {
   let primary = null;
   if (usePrimary) {
     primary = await getPrimary();
@@ -109,7 +127,7 @@ export async function evaluateResume({ file, usePrimary = false, makePrimary = f
 
   let result; // { fileName, resumeText, evaluation, revisedResume }
   if (USING_MOCK) {
-    result = await mockEvaluate({ fileName: primary?.fileName ?? file.name, jobDescription }, signal);
+    result = await mockEvaluate({ fileName: primary?.fileName ?? file.name, jobDescription }, signal, onProgress);
   } else {
     const form = new FormData();
     form.append("job_description", jobDescription);
@@ -120,7 +138,8 @@ export async function evaluateResume({ file, usePrimary = false, makePrimary = f
     } else {
       form.append("file", file);
     }
-    result = await request("/api/evaluate", { method: "POST", body: form, signal });
+    form.append("stream", "true");
+    result = await streamEvaluation(form, signal, onProgress);
   }
 
   // Saving prompt history is best effort; a full browser storage shouldn't hide the results.
@@ -128,26 +147,126 @@ export async function evaluateResume({ file, usePrimary = false, makePrimary = f
   return addSubmission({ ...result, jobDescription, makePrimary: makePrimary && !usePrimary });
 }
 
-/** Download the rewritten resume as .docx. @param {import("../history/historyStore").Submission} submission */
-export async function downloadRevised(submission) {
+/**
+ * POST /api/evaluate with stream=true and read its newline-delimited JSON:
+ * progress events go to onProgress({ done, total, label }); the last line is
+ * the result or an error.
+ */
+async function streamEvaluation(form, signal, onProgress) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/evaluate`, { method: "POST", body: form, signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error(OFFLINE_MESSAGE, { cause: error });
+  }
+  if (!response.ok) {
+    // Rejected before work started: bad file (422) or short job description (400).
+    const body = await response.json().catch(() => ({}));
+    const message = typeof body.detail === "string" ? body.detail : "Something went wrong on the server. Try again in a minute.";
+    throw response.status === 422 ? new IncompatibleFileError(message) : new Error(message);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+    let newline;
+    while ((newline = buffer.indexOf("\n")) !== -1) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (!line) continue;
+      const event = JSON.parse(line);
+      if (event.type === "progress") onProgress(event);
+      else if (event.type === "result") {
+        const { type, ...result } = event; // eslint-disable-line no-unused-vars
+        return result;
+      } else if (event.type === "error") {
+        throw event.status === 422 ? new IncompatibleFileError(event.detail) : new Error(event.detail);
+      }
+    }
+    if (done) throw new Error("The server stopped before finishing. Try again.");
+  }
+}
+
+export const EXPORT_FORMATS = {
+  pdf: { label: "PDF", file: "resume.pdf" },
+  docx: { label: "Word (.docx)", file: "resume.docx" },
+  txt: { label: "Plain text (.txt)", file: "resume.txt" },
+};
+
+/**
+ * Download the resume with the student's per-bullet choices.
+ * @param {import("../history/historyStore").Submission} submission
+ * @param {"pdf"|"docx"|"txt"} format
+ */
+export async function downloadResume(submission, format = "pdf") {
   if (USING_MOCK) {
     alert("Downloads need the backend. Start it with: uvicorn resume_maxxer.api:app --port 8000");
     return;
   }
   if (!submission.revisedResume) throw new Error("This submission has no rewritten resume to download.");
-  const response = await fetch(`${API_BASE_URL}/api/docx`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ resume: submission.revisedResume }),
-  });
-  if (!response.ok) throw new Error(`Download failed (${response.status}).`);
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/export/${format}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resume: finalResume(submission) }), // uses the student's per-bullet choices
+    });
+  } catch (error) {
+    throw new Error(OFFLINE_MESSAGE, { cause: error });
+  }
+  if (!response.ok) throw new Error("The download couldn't be built. Try again in a minute.");
   const url = URL.createObjectURL(await response.blob());
-  const link = Object.assign(document.createElement("a"), { href: url, download: "resume.docx" });
+  const link = Object.assign(document.createElement("a"), { href: url, download: EXPORT_FORMATS[format].file });
   link.click();
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Re-check a bullet the student edited: fact-guard flags and clarity issues.
+ * @returns {Promise<{ flags: string[], issues: string[] }>}
+ */
+export async function checkBullet(bullet, entry) {
+  if (USING_MOCK) return mockCheck(bullet, entry.facts ?? []);
+  return request("/api/check-bullet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ bullet, facts: entry.facts ?? [], context: entry.context ?? "" }),
+  });
+}
+
+/**
+ * Ask the model for a new rewrite of one original bullet. Needs an API key on the server.
+ * @returns {Promise<{ revised: string, flags: string[], issues: string[] }>}
+ */
+export async function regenerateBullet(original, entry, jobDescription, avoid = []) {
+  if (USING_MOCK) throw new Error("Regenerating needs the backend and an Anthropic API key.");
+  return request("/api/regenerate-bullet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ original, facts: entry.facts ?? [], context: entry.context ?? "", job_description: jobDescription, avoid }),
+  });
+}
+
 // --- mock ---------------------------------------------------------------
+
+/** Rough stand-in for evaluate.check_bullet in demo mode. */
+function mockCheck(bullet, facts) {
+  const source = facts.join(" ").toLowerCase();
+  const flags = (bullet.match(/\d[\d,.%+]*|\b[A-Z][a-zA-Z+#.]+\b/g) ?? [])
+    .slice(1)
+    .filter((t) => !source.includes(t.toLowerCase()));
+  const words = bullet.trim().split(/\s+/);
+  const issues = [];
+  if (!/(ed|built|led|wrote|ran|taught)$/i.test(words[0] ?? "")) issues.push("no action verb");
+  if (words.length < 6 || words.length > 30) issues.push("length");
+  if (/\b(i|me|my|we|our)\b/i.test(bullet)) issues.push("first person");
+  if (/responsible for|worked on|various/i.test(bullet)) issues.push("filler");
+  if (!/\d/.test(bullet)) issues.push("not quantified");
+  return { flags: [...new Set(flags)], issues };
+}
 
 function wait(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -159,8 +278,13 @@ function wait(ms, signal) {
   });
 }
 
-async function mockEvaluate({ fileName, jobDescription }, signal) {
-  await wait(2500, signal);
+async function mockEvaluate({ fileName, jobDescription }, signal, onProgress) {
+  const steps = ["Grading alignment with the job", "Writing advice", "Splitting your resume into sections", "Rewriting Software Intern, Acme Corp", "Rewriting Course Planner", "Scoring clarity"];
+  for (const [i, label] of steps.entries()) {
+    onProgress({ done: i, total: steps.length, label });
+    await wait(400, signal);
+  }
+  onProgress({ done: steps.length, total: steps.length, label: "Done" });
   // Lets you see the backend-rejection path: name a file "corrupt.pdf".
   if (fileName.toLowerCase().includes("corrupt")) {
     throw new IncompatibleFileError("Could not read that file. Try saving it again.");
@@ -188,15 +312,19 @@ async function mockEvaluate({ fileName, jobDescription }, signal) {
       {
         section: "Experience",
         title: "Software Intern, Acme Corp",
+        facts: ["worked on the backend team doing api stuff", "helped fix bugs"],
+        context: "Software Intern Acme Corp",
         bullets: [
-          { original: "worked on the backend team doing api stuff", revised: "Built REST endpoints in Flask for the internal inventory service", flags: ["Flask"] },
-          { original: "helped fix bugs", revised: "Resolved 40+ bug reports across the order pipeline", flags: ["40+"] },
+          { original: "worked on the backend team doing api stuff", revised: "Built REST endpoints in Flask for the internal inventory service", flags: ["Flask"], issues: ["not quantified"], originalIssues: ["no action verb", "filler", "not quantified"] },
+          { original: "helped fix bugs", revised: "Resolved 40+ bug reports across the order pipeline", flags: ["40+"], issues: [], originalIssues: ["no action verb", "length", "not quantified"] },
         ],
       },
       {
         section: "Projects",
         title: "Course Planner",
-        bullets: [{ original: "made a website to plan classes", revised: "Developed a React course planner that checks prerequisites", flags: [] }],
+        facts: ["made a website to plan classes"],
+        context: "Course Planner",
+        bullets: [{ original: "made a website to plan classes", revised: "Developed a React course planner that checks prerequisites", flags: [], issues: ["not quantified"], originalIssues: ["no action verb", "not quantified"] }],
       },
     ],
     warnings: ["Demo mode: these are sample results, not an evaluation of your file."],
