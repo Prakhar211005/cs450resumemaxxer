@@ -8,18 +8,36 @@ LLM failures never abort the run; the step falls back and a warning is added.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from itertools import zip_longest
 
 from resume_maxxer import factcheck, llm, metrics, parser, similarity
 from resume_maxxer.models import Resume
 
 
-def evaluate(resume_text: str, job_description: str = "") -> tuple[dict, Resume]:
+ProgressCallback = Callable[[int, int, str], None]
+
+
+def evaluate(
+    resume_text: str, job_description: str = "", on_progress: ProgressCallback | None = None
+) -> tuple[dict, Resume]:
     """Return (evaluation dict for the frontend, revised Resume for DOCX export).
+
+    `on_progress(done, total, label)` is called before each step with how many
+    steps are finished and what starts now; the API streams these to the
+    Loading page. `total` grows once the resume is split into entries, since
+    each entry is one rewrite call.
 
     Raises ValueError if there is no resume text, or the job description is
     shorter than llm.MIN_JOB_DESCRIPTION_CHARS.
     """
+    progress = {"done": 0, "total": 5}  # alignment, advice, parse, >=1 rewrite, scoring
+
+    def step(label: str) -> None:
+        if on_progress:
+            on_progress(progress["done"], progress["total"], label)
+        progress["done"] += 1
+
     if not resume_text.strip():
         raise ValueError("No text found in this file.")
     if problem := llm.job_description_problem(job_description):
@@ -35,17 +53,22 @@ def evaluate(resume_text: str, job_description: str = "") -> tuple[dict, Resume]
                 warnings.append(str(error))
             return fallback
 
+    step("Grading alignment with the job")
     alignment = llm.score_alignment(resume_text, job_description)
     wording = similarity.match_score(resume_text, job_description)
 
+    step("Writing advice")
     advice = safe(llm.advise, resume_text, job_description, fallback="")
 
+    step("Splitting your resume into sections")
     resume = parser.parse_resume(resume_text)
+    progress["total"] = 4 + len(resume.experience) + len(resume.projects)
     clarity_before = metrics.resume_clarity(_with_original_bullets(resume))
 
     entries = []
     for section, items in (("Experience", resume.experience), ("Projects", resume.projects)):
         for entry in items:
+            step(f"Rewriting {', '.join(p for p in (entry.title, entry.organization) if p) or 'an entry'}")
             entry.bullets = safe(
                 llm.revise_bullets, entry.facts, job_description, fallback=list(entry.facts)
             )
@@ -56,19 +79,23 @@ def evaluate(resume_text: str, job_description: str = "") -> tuple[dict, Resume]
                     "section": section,
                     "title": ", ".join(p for p in (entry.title, entry.organization) if p)
                     or "Untitled entry",
+                    # Sent back with /api/check-bullet and /api/regenerate-bullet when
+                    # the student edits or regenerates one bullet on the Results page.
+                    "facts": list(entry.facts),
+                    "context": context,
                     "bullets": [
                         {
                             "original": original,
                             "revised": revised,
-                            "flags": factcheck.unsupported_claims(revised, entry.facts, context)
-                            if revised
-                            else [],
+                            **check_bullet(revised, entry.facts, context),
+                            "originalIssues": metrics.bullet_issues(original) if original else [],
                         }
                         for original, revised in pairs
                     ],
                 }
             )
 
+    step("Scoring clarity")
     if not entries:
         warnings.append(
             "No experience or project sections were found, so there were no bullets to "
@@ -88,7 +115,23 @@ def evaluate(resume_text: str, job_description: str = "") -> tuple[dict, Resume]
         "warnings": warnings,
         "llmConfigured": llm.is_configured(),
     }
+    if on_progress:
+        on_progress(progress["total"], progress["total"], "Done")
     return evaluation, resume
+
+
+def check_bullet(bullet: str, facts: list[str], context: str = "") -> dict:
+    """Fact-guard flags and failed clarity checks for one bullet.
+
+    flags: numbers and named terms not in `facts` (factcheck.unsupported_claims).
+    issues: names of the clarity checks it fails (metrics.bullet_issues).
+    """
+    if not bullet.strip():
+        return {"flags": [], "issues": []}
+    return {
+        "flags": factcheck.unsupported_claims(bullet, facts, context),
+        "issues": metrics.bullet_issues(bullet),
+    }
 
 
 def _with_original_bullets(resume: Resume) -> Resume:

@@ -2,7 +2,7 @@
 
 The project is split into six areas, one per team member, with the stories for each area and when they are due.
 
-> **Assigned so far:** Dominic Vicente (Backend API and React frontend) and Titus (Evaluation and integration). The other four areas still need owners; write your name in the Owner column once the team agrees. Unclaimed areas were re-scoped on Nov 27 to fit the React app, the model-graded alignment score, and history stored on each device (see "What changed on Nov 27"). The dates were filled in without the course deadline, so shift the weeks to match the real due date. The stories and their order still hold.
+> **Assigned so far:** Dominic Vicente (Backend API and React frontend; Web experience) and Titus (Evaluation and integration). The other three areas still need owners; write your name in the Owner column once the team agrees. Unclaimed areas were re-scoped on Nov 27 to fit the React app, the model-graded alignment score, and history stored on each device (see "What changed on Nov 27"). The dates were filled in without the course deadline, so shift the weeks to match the real due date. The stories and their order still hold.
 
 ## Where the project stands (Nov 28, 2026)
 
@@ -45,9 +45,9 @@ The week 1 checkpoint slipped: there has been no run with the real key yet. L1 a
 | LLM and truthfulness | L1 to L7 | _unassigned_ | `llm.py`, `factcheck.py` |
 | Job matching and training data | M1 to M7 | _unassigned_ | `similarity.py`, `train.py`, `data/` |
 | Draft parsing and DOCX template | T1 to T8 | _unassigned_ | `parser.py`, `docx_export.py` |
-| Web experience | W1 to W8 | _unassigned_ | `frontend/src/pages/`, `frontend/src/components/` |
+| Web experience | W1 to W8 | Dominic Vicente | `frontend/src/pages/`, `frontend/src/components/` |
 | Evaluation and integration | E1 to E9 | Titus | `evaluation/`, `metrics.py`, CI, report |
-| Backend API and React frontend | B1 to B9 | Dominic Vicente | `api.py`, `evaluate.py`, `frontend/src/api/`, `frontend/src/history/`, `frontend/src/prompts/` |
+| Backend API and React frontend | B1 to B10 | Dominic Vicente | `api.py`, `evaluate.py`, `frontend/src/api/`, `frontend/src/history/`, `frontend/src/prompts/` |
 
 Everyone: branch from `main`, open a pull request, get one review from the person whose module you touch. Tests must pass without an API key.
 
@@ -93,23 +93,23 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | T4 | 2 | As a student, my exported resume looks finished. | Spacing, fonts, and alignment are polished. The file from the React download button opens cleanly in Word, Google Docs, and LibreOffice. Two teammates sign off on the look. |
 | T5 | 3 | As a student, I am told when my resume runs past one page. | A length estimate is added to the evaluation result and shown on the Results page before download. Checked against Word's real page count on five resumes. |
 | T6 | 3 | As a student, my resume survives an applicant tracking system. | The exported DOCX is run through at least one free resume parser, and the fields it extracts are compared with the input. Results go in the report. |
-| T7 | stretch | As a student, I can pick a second template or export a PDF. | Only if T1 to T6 are done. |
+| T7 | stretch | As a student, I can pick a second template or export a PDF. | Only if T1 to T6 are done. PDF and plain-text export were added on Nov 28 (`resume_maxxer/pdf_export.py`, Download PDF on the Results page); a second template is still open, and the PDF needs a Unicode font for non-Latin names. |
 | T8 | 2 | As the team, a huge or strange upload can't take the server down. | A 1 GB PDF and a 1 GB `.txt` are tried against the API. Parsing stops early with a clear 422 message (for example, a page or character limit) instead of running out of memory. The limits are written in the README. |
 
 ## Web experience
 
-**Starting point.** The React app has every page of the "improve a draft" flow: Welcome, Upload (with preview), Incompatible, Loading, Results, History, and Prompts. The backend owner maintains the API calls and storage (`frontend/src/api/`, `history/`, `prompts/`); this area owns how the pages look and behave. The Streamlit app, and with it the Create questionnaire, was retired on Nov 28. `npm run e2e` checks every page in a browser, so extend it when you change a page.
+**Owner: Dominic Vicente** (claimed Nov 28), who also owns the backend, so W2, W3 and W8 need no hand-off for their API changes. **Starting point.** The React app has every page of the "improve a draft" flow: Welcome, Upload (with preview), Incompatible, Loading, Results, History, and Prompts. The backend owner maintains the API calls and storage (`frontend/src/api/`, `history/`, `prompts/`); this area owns how the pages look and behave. The Streamlit app, and with it the Create questionnaire, was retired on Nov 28. `npm run e2e` checks every page in a browser, so extend it when you change a page.
 
-| # | Week | Story | Done when |
-| --- | --- | --- | --- |
-| W1 | 2 | As a first-time user, I know what to do without reading the README. | One person outside the team uses the React app while we watch. Every point of confusion is filed, and the top three are fixed (copy, empty states, error wording). |
-| W2 | 2 | As a student, I can accept or reject each suggested bullet. | Accept, revert to original, and edit per bullet on the Results page. Choices are saved with the submission in local history, and the .docx download uses them. Regenerate needs a per-bullet `llm.py` function and an API route (coordinate with the LLM and backend owners). |
-| W3 | 2 | As a student, I understand why a bullet was flagged or scored low. | The Results page shows which clarity checks each bullet fails and explains fact warnings in plain words. Needs `metrics.bullet_issues` added per bullet in `evaluate.py` (coordinate with the backend owner). |
-| W4 | 2 | As a student, I don't lose what I typed on refresh. | The job description box and upload choices on the Upload page survive a reload. History and saved prompts already do. |
-| W5 | 3 | As a presenter, the demo runs smoothly. | A scripted demo path with prepared resume files and saved job descriptions, loading states for every wait, and no raw error traces anywhere. |
-| W6 | 3 | As a student, I know where my resume goes and what's kept. | A notice before the first evaluation says the text goes to the LLM provider and that history stays on this device. The History page has a "Clear all my data" button. |
-| W7 | 3 | As a student on a phone or using a keyboard, the app still works. | Every page is checked at phone width and with keyboard only. The preview window and confirm dialogs work with Escape and Tab. |
-| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets` (coordinate with the backend owner). Until then the app only improves existing drafts. |
+| # | Week | Story | Done when | Status |
+| --- | --- | --- | --- | --- |
+| W1 | 2 | As a first-time user, I know what to do without reading the README. | One person outside the team uses the React app while we watch. Every point of confusion is filed, and the top three are fixed (copy, empty states, error wording). | Expert review done and top three fixed (Nov 28); see [W1_USABILITY_REVIEW.md](W1_USABILITY_REVIEW.md). Hallway test with three people (script in that file) still to run. |
+| W2 | 2 | As a student, I can accept or reject each suggested bullet. | Accept, revert to original, and edit per bullet on the Results page. Choices are saved with the submission in local history, and the .docx download uses them. Regenerate needs a per-bullet `llm.py` function (coordinate with the LLM owner) and an API route. | Done (Nov 28). Use rewrite, use original, edit, and regenerate (needs a key) per bullet; saved in history; used in the download. |
+| W3 | 2 | As a student, I understand why a bullet was flagged or scored low. | The Results page shows which clarity checks each bullet fails and explains fact warnings in plain words. Needs `metrics.bullet_issues` added per bullet in `evaluate.py`. | Done (Nov 28). Each bullet shows which clarity checks it fails and how to fix them; fact warnings in plain words. |
+| W4 | 2 | As a student, I don't lose what I typed on refresh. | The job description box and upload choices on the Upload page survive a reload. History and saved prompts already do. | Done (Nov 28). Job description and choices survive a reload; the file name is shown so you can pick it again. |
+| W5 | 3 | As a presenter, the demo runs smoothly. | A scripted demo path with prepared resume files and saved job descriptions, loading states for every wait, and no raw error traces anywhere. | To do |
+| W6 | 3 | As a student, I know where my resume goes and what's kept. | A notice before the first evaluation says the text goes to the LLM provider and that history stays on this device. The History page has a "Clear all my data" button. | To do |
+| W7 | 3 | As a student on a phone or using a keyboard, the app still works. | Every page is checked at phone width and with keyboard only. The preview window and confirm dialogs work with Escape and Tab. | To do |
+| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets`. Until then the app only improves existing drafts. | To do |
 
 ## Evaluation and integration
 
@@ -142,8 +142,9 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | B5 | 2 | As a student, I can look back at my earlier evaluations, and no one else can. | The last 30 submissions are kept on my device; past 30 the oldest drafts are removed automatically. History page with view, delete, and "Scrap older drafts" (keep the newest N). | Done (Nov 27) |
 | B6 | 2 | As a student, I can save my main resume once and check it against new jobs. | One submission can be the primary resume. It is never removed automatically, and the Upload page can evaluate it against a new posting without uploading again. | Done (Nov 27) |
 | B7 | 2 | As a student, I can reuse or tweak a job description I pasted before. | Every job description used is saved on my device (30 max, same text stored once). A Prompts page lists them with search, Use (fills the upload form), Edit, Delete, and New. | Done (Nov 27) |
-| B8 | 3 | As a presenter, the React app works end to end with the real key. | Every page walked through in a browser with the backend and a real key, including a bad file, a short job description, the 30 limit, the primary resume, and saved prompts. Every bug filed and the blocking ones fixed. Automated as `npm run e2e` (35 checks in `frontend/e2e/walkthrough.mjs`). | Without a key: done (Nov 28), 35/35 pass, 5 bugs fixed. With a real key: run `E2E_EXPECT_KEY=1 npm run e2e` once a key is in `.env`. |
+| B8 | 3 | As a presenter, the React app works end to end with the real key. | Every page walked through in a browser with the backend and a real key, including a bad file, a short job description, the 30 limit, the primary resume, and saved prompts. Every bug filed and the blocking ones fixed. Automated as `npm run e2e` (`frontend/e2e/walkthrough.mjs`), which CI also runs without a key. | Without a key: done (Nov 28) and running in CI. With a real key: run `E2E_EXPECT_KEY=1 npm run e2e` once a key is in `.env`. |
 | B9 | 2 | As the team, a broken frontend can't be merged. | CI also runs `npm ci` and `npm run build` in `frontend/` on every pull request. | Done (Nov 28) |
+| B10 | 2 | As a student, I see real progress while I wait, and can download the format I need. | `/api/evaluate` streams progress (stream=true) and the Loading page shows a bar, the current step, elapsed time, and the expected wait. Download PDF is the main button, with Word and plain text behind an arrow. Regenerate asks the model to avoid the wording already shown. | Done (Nov 28) |
 
 ## Where the work crosses over
 
@@ -179,5 +180,5 @@ Work a teammate did in an area they don't own, so credit is clear in the report.
 - **LLM and truthfulness:** added `llm.score_alignment` (the model-graded alignment score, -1 when unscorable) and its rubric prompt. Made `llm.is_configured` ignore the `.env.example` placeholder key, so copying the file without editing it doesn't break the app.
 - **Job matching:** set the 50-character minimum for job descriptions (`llm.MIN_JOB_DESCRIPTION_CHARS`). Kept the TF-IDF score as a secondary "wording overlap" number next to the model grade.
 - **Evaluation and integration:** added `alignment_before` and `alignment_after` columns to `evaluation/run_eval.py` (-1 rows left out of the mean), and made the run fail on a job description under 50 characters. Added `tests/test_backend.py` (alignment grading, pipeline, API).
-- **Web experience:** built every page of the React frontend, including the upload preview, History, and Prompts pages, and the `npm run e2e` browser walkthrough. Retired the Streamlit app on Nov 28.
+- **Retired the Streamlit app** on Nov 28, with the README and work plan updates.
 - **Work plan:** re-scoped the unclaimed areas on Nov 27 to fit the React app, model-graded alignment, and on-device history.

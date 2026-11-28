@@ -4,6 +4,7 @@ import FilePreview from "../components/FilePreview.jsx";
 import {
   MIN_JOB_DESCRIPTION_CHARS,
   evaluateResume,
+  getStatus,
   SUPPORTED_EXTENSIONS,
   jobDescriptionProblem,
   validateFile,
@@ -14,22 +15,39 @@ import { useUpload } from "../context/UploadContext.jsx";
 export default function UploadPage() {
   const navigate = useNavigate();
   const {
-    file, setFile, jobDescription, setJobDescription,
+    file, setFile, previousFileName, jobDescription, setJobDescription,
     usePrimary, setUsePrimary, makePrimary, setMakePrimary,
-    setPending, setRejection,
+    setPending, setProgress, setRejection,
   } = useUpload();
   const [primary, setPrimaryState] = useState(null);
+  const [llmConfigured, setLlmConfigured] = useState(null); // null until the server says
   const [dragging, setDragging] = useState(false);
   const [jobTouched, setJobTouched] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
-    getPrimary().then(setPrimaryState).catch(() => setPrimaryState(null));
+    getPrimary()
+      .then((found) => {
+        setPrimaryState(found);
+        if (!found) setUsePrimary(false); // a remembered choice can outlive a deleted primary
+      })
+      .catch(() => setPrimaryState(null));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    getStatus().then((s) => setLlmConfigured(Boolean(s.llmConfigured))).catch(() => setLlmConfigured(true));
   }, []);
 
   const jobProblem = jobDescriptionProblem(jobDescription);
   const jobLength = jobDescription.trim().length;
   const ready = !jobProblem && (usePrimary ? Boolean(primary) : Boolean(file));
+
+  // Say why Evaluate is disabled instead of leaving a grey button (W1).
+  const missing = [];
+  if (!usePrimary && !file) missing.push(previousFileName ? `choose ${previousFileName} again` : "add your resume");
+  if (jobProblem) {
+    const short = MIN_JOB_DESCRIPTION_CHARS - jobLength;
+    missing.push(jobLength === 0 ? "paste the job description" : `add ${short} more character${short === 1 ? "" : "s"} to the job description`);
+  }
 
   const pick = (picked) => {
     if (!picked) return;
@@ -50,7 +68,8 @@ export default function UploadPage() {
       }
     }
     const controller = new AbortController();
-    const promise = evaluateResume({ file, usePrimary, makePrimary, jobDescription }, controller.signal);
+    setProgress(null);
+    const promise = evaluateResume({ file, usePrimary, makePrimary, jobDescription }, controller.signal, setProgress);
     promise.catch(() => {}); // handled on the Loading page; this avoids an unhandled-rejection warning
     setPending({ promise, controller });
     navigate("/loading");
@@ -91,6 +110,11 @@ export default function UploadPage() {
                 <>
                   <strong>{file.name}</strong>
                   <span className="muted">{(file.size / 1024).toFixed(1)} KB · click to change</span>
+                </>
+              ) : previousFileName ? (
+                <>
+                  <strong>Choose {previousFileName} again</strong>
+                  <span className="muted">Your browser can't keep a picked file after the page reloads. Drop it here or click to browse.</span>
                 </>
               ) : (
                 <>
@@ -135,7 +159,16 @@ export default function UploadPage() {
         </label>
 
         <div className="actions">
-          <button type="submit" className="button primary" disabled={!ready}>Evaluate resume</button>
+          <button type="submit" className="button primary" disabled={!ready} aria-describedby="evaluate-help">Evaluate resume</button>
+          {!ready && missing.length > 0 ? (
+            <span id="evaluate-help" className="field-help">
+              To continue, {missing.join(" and ")}.
+            </span>
+          ) : (
+            <span id="evaluate-help" className="field-help">
+              {llmConfigured === null ? "" : llmConfigured ? "Takes about 30 to 60 seconds." : "Takes a few seconds."}
+            </span>
+          )}
         </div>
       </form>
     </section>

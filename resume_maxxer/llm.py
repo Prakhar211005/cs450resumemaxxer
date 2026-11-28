@@ -191,15 +191,28 @@ def draft_bullets(entry: Entry, job_description: str = "") -> list[str]:
     return _ask_for_bullets(prompt)
 
 
-def revise_bullets(bullets: list[str], job_description: str = "") -> list[str]:
-    """Rewrite existing bullets for clarity and relevance to the job."""
+def revise_bullets(
+    bullets: list[str], job_description: str = "", avoid: list[str] | None = None
+) -> list[str]:
+    """Rewrite existing bullets for clarity and relevance to the job.
+
+    `avoid` lists earlier rewrites the student didn't want (Regenerate on the
+    Results page); the model is asked for clearly different wording.
+    """
     if not is_configured() or not bullets:
         return list(bullets)
+    avoid_block = ""
+    if avoid := [a.strip() for a in (avoid or []) if a.strip()]:
+        avoid_block = (
+            "\nThe student asked for a different version. Do not reuse the wording, "
+            "opening verb, or sentence structure of these earlier rewrites:\n"
+            f"<earlier_rewrites>\n{_bullet_list(avoid)}\n</earlier_rewrites>\n"
+        )
     prompt = (
         "Rewrite the resume bullets below so they are clearer and stronger. "
         "The existing bullets are your only source of facts.\n\n"
         f"<bullets>\n{_bullet_list(bullets)}\n</bullets>\n"
-        f"{_job_block(job_description)}\n"
+        f"{_job_block(job_description)}{avoid_block}\n"
         "Return the same number of bullets in the same order, so each one "
         "can be compared with its original. Leave a bullet as it is if it "
         "is already good.\n"

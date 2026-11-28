@@ -204,3 +204,112 @@ def test_api_allows_the_vite_dev_origin(client):
 
 def test_api_upload_limit_is_5_gb():
     assert api.MAX_UPLOAD_BYTES == 5 * 1024**3
+
+
+# --- per-bullet review (W2, W3) ---
+
+
+def test_evaluate_includes_clarity_issues_and_entry_facts(no_llm):
+    evaluation, _ = evaluate(RESUME_TEXT, JOB)
+    entry = evaluation["entries"][0]
+    assert entry["facts"] == ["organized circulation records", "used Excel pivot tables"]
+    assert "University Library" in entry["context"]
+    bullet = entry["bullets"][0]
+    assert "not quantified" in bullet["issues"]
+    assert bullet["originalIssues"] == bullet["issues"]  # unchanged without a key
+
+
+def test_api_check_bullet_flags_and_issues(client):
+    body = client.post(
+        "/api/check-bullet",
+        json={"bullet": "Organized 500 records in Salesforce", "facts": ["organized records"]},
+    ).json()
+    assert set(body["flags"]) == {"500", "Salesforce"}
+    assert "not quantified" not in body["issues"]
+
+
+def test_api_regenerate_needs_a_key(client):
+    response = client.post("/api/regenerate-bullet", json={"original": "helped fix bugs"})
+    assert response.status_code == 503
+
+
+def test_api_regenerate_returns_checked_rewrite(fake_llm):
+    response = TestClient(api.app).post(
+        "/api/regenerate-bullet",
+        json={"original": "organized records", "facts": ["organized records"], "job_description": JOB},
+    )
+    body = response.json()
+    assert response.status_code == 200
+    assert body["revised"] == "Organized 2 years of records"
+    assert "2" in body["flags"]
+
+
+# --- streamed progress, exports, regenerate wording ---
+
+
+def test_evaluate_reports_progress_in_order(no_llm):
+    calls = []
+    evaluate(RESUME_TEXT, JOB, on_progress=lambda done, total, label: calls.append((done, total, label)))
+    assert calls[0] == (0, 5, "Grading alignment with the job")
+    assert any(label.startswith("Rewriting Student Assistant") for _, _, label in calls)
+    assert calls[-1][0] == calls[-1][1] and calls[-1][2] == "Done"
+    assert [done for done, _, _ in calls] == sorted(done for done, _, _ in calls)
+
+
+def test_api_streams_progress_then_result(client):
+    response = upload(client, stream="true")
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert {e["type"] for e in events[:-1]} == {"progress"}
+    assert events[-1]["type"] == "result" and events[-1]["fileName"] == "resume.txt"
+    assert events[-2]["done"] == events[-2]["total"]
+
+
+def test_api_stream_still_rejects_bad_input_up_front(client):
+    assert upload(client, job="short", stream="true").status_code == 400
+    assert upload(client, name="photo.png", stream="true").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("fmt", "starts_with", "media"),
+    [("pdf", b"%PDF", "application/pdf"), ("docx", b"PK", "officedocument"), ("txt", b"Sam Rivera", "text/plain")],
+)
+def test_api_exports_each_format(client, fmt, starts_with, media):
+    revised = upload(client).json()["revisedResume"]
+    response = client.post(f"/api/export/{fmt}", json={"resume": revised})
+    assert response.status_code == 200
+    assert response.content.startswith(starts_with)
+    assert media in response.headers["content-type"]
+
+
+def test_api_export_unknown_format_is_404(client):
+    assert client.post("/api/export/rtf", json={"resume": {}}).status_code == 404
+
+
+def test_pdf_handles_typographic_characters():
+    from resume_maxxer import pdf_export
+    from resume_maxxer.models import Contact, Entry, Resume
+
+    resume = Resume(
+        contact=Contact(name="José Núñez"),
+        experience=[Entry(title="Tutor", bullets=["Taught “intro” Python — 3 sections • weekly"])],
+    )
+    assert pdf_export.build_pdf(resume).startswith(b"%PDF")
+    assert "Taught “intro” Python" in pdf_export.build_text(resume)
+
+
+def test_regenerate_asks_for_different_wording(fake_llm, monkeypatch):
+    prompts = []
+    original = llm._complete
+
+    def spy(prompt, system=llm.SYSTEM_PROMPT, schema=None):
+        prompts.append(prompt)
+        return original(prompt, system, schema)
+
+    monkeypatch.setattr(llm, "_complete", spy)
+    TestClient(api.app).post(
+        "/api/regenerate-bullet",
+        json={"original": "organized records", "avoid": ["Organized 2 years of records"]},
+    )
+    assert "Do not reuse the wording" in prompts[0]
+    assert "Organized 2 years of records" in prompts[0]

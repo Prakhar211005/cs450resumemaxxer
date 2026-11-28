@@ -53,13 +53,14 @@ Resume text is sent to the Anthropic API when a key is set. Tell anyone whose re
 | Training the TF-IDF vectorizer on job postings | `resume_maxxer/train.py` |
 | Reading drafts (.docx, .pdf, .txt) and splitting them into sections | `resume_maxxer/parser.py` |
 | DOCX template export (python-docx) | `resume_maxxer/docx_export.py` |
+| PDF and plain-text export, same layout (fpdf2) | `resume_maxxer/pdf_export.py` |
 | Test plan: synthetic resumes, before vs. after | `evaluation/` |
 | HTTP API for the React frontend | `resume_maxxer/api.py` |
 | One-call evaluation pipeline used by the API (alignment, advice, rewrites, fact guard, clarity) | `resume_maxxer/evaluate.py` |
 | React frontend (upload with preview, results, history, saved prompts). History and prompts are stored in each browser; the API stores nothing. | `frontend/` |
 | Where fetched data goes (not committed) | `data/README.md` |
 
-**Flow:** upload in the browser → `POST /api/evaluate` → `parser.extract_text` → `evaluate.evaluate`: `llm.score_alignment` and TF-IDF overlap → `llm.advise` → `parser.parse_resume` (the draft's bullets become `facts`) → `llm.revise_bullets` → `factcheck` flags and `metrics` clarity → the browser saves the result to its history → Results page → `POST /api/docx` builds the download.
+**Flow:** upload in the browser → `POST /api/evaluate` → `parser.extract_text` → `evaluate.evaluate`: `llm.score_alignment` and TF-IDF overlap → `llm.advise` → `parser.parse_resume` (the draft's bullets become `facts`) → `llm.revise_bullets` → `factcheck` flags and `metrics` clarity → the browser saves the result to its history → Results page (the student keeps, reverts, or edits each bullet) → `POST /api/export/pdf` (or `docx`, `txt`) builds the download. With `stream=true`, `/api/evaluate` sends progress events as each step finishes, which drive the Loading page's progress bar.
 
 `llm.draft_bullets` (bullets from raw notes) is used by `evaluation/run_eval.py` and is waiting for the Create questionnaire to return in React (work plan story W8).
 
@@ -67,6 +68,6 @@ Each entry keeps the user's original wording in `facts` and the resume wording i
 
 ## Working on it
 
-- Branch from `main`, open a pull request, get one review. CI runs `pytest` and builds the frontend on every pull request.
+- Branch from `main`, open a pull request, get one review. CI runs `pytest`, builds the frontend, and runs the browser walkthrough (no API key) on every pull request.
 - Tests must pass without an API key or network. Fake the LLM the way `tests/test_core.py` does (`fake_llm` fixture).
 - Known gaps are marked `TODO` in the code and tracked as stories in the work plan.
