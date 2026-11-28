@@ -46,6 +46,7 @@ def status() -> dict:
     """Lets the frontend show whether the LLM is set up (never the key itself)."""
     return {
         "llmConfigured": llm.is_configured(),
+        "llmProvider": llm.provider(),
         "model": llm._model(),
         "minJobDescriptionChars": llm.MIN_JOB_DESCRIPTION_CHARS,
         "maxUploadBytes": MAX_UPLOAD_BYTES,
@@ -65,9 +66,9 @@ def _read_upload(file: UploadFile) -> tuple[str, str]:
     file.file.seek(0)
     if size > MAX_UPLOAD_BYTES:
         raise HTTPException(422, "That file is larger than 5 GB.")
-    data = file.file.read()
     try:
-        text = parser.extract_text(name, data)
+        # The file object, not its bytes: the parser stops early on huge files (T8).
+        text = parser.extract_text(name, file.file)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:  # corrupt or mislabeled file

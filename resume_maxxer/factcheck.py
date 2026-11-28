@@ -4,14 +4,19 @@ This is a rule-based guard for the proposal's "only supplied facts" promise:
 it flags numbers and named things (tools, companies, acronyms) that appear in
 a bullet but not in the source facts.
 
-Known gap: it cannot see invented claims made of ordinary words ("improving
-team efficiency").
-TODO: add an LLM-as-judge pass for those and compare it with manual review.
+The rules cannot see invented claims made of ordinary words ("improving
+team efficiency"). `unsupported_claims(..., judge=True)` adds the model's
+judgment (llm.judge_claims) for those. It is off in the app unless
+RESUME_MAXXER_JUDGE=1, since it is one extra call per bullet; measure it
+first with `python -m evaluation.measure_factcheck --judge`.
 """
 
 from __future__ import annotations
 
+import os
 import re
+
+from resume_maxxer import llm
 
 _NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _TERM_RE = re.compile(r"[A-Za-z][\w+#.\-/]*")
@@ -40,11 +45,27 @@ def _looks_named(term: str, is_first_word: bool) -> bool:
     return any(char.isupper() for char in term)
 
 
-def unsupported_claims(bullet: str, facts: list[str], context: str = "") -> list[str]:
+def judge_enabled() -> bool:
+    return os.environ.get("RESUME_MAXXER_JUDGE", "").strip() == "1"
+
+
+def unsupported_claims(bullet: str, facts: list[str], context: str = "", judge: bool = False) -> list[str]:
     """Numbers and named terms in `bullet` that are not in `facts`.
 
     `context` is extra text that counts as supplied (title, organization).
+    With `judge`, the model's unsupported claims are added (a failed call
+    adds nothing, so the rule-based flags always come back).
     """
+    flagged = _rule_flags(bullet, facts, context)
+    if judge:
+        try:
+            flagged += llm.judge_claims(bullet, facts, context)
+        except llm.LLMError:
+            pass
+    return list(dict.fromkeys(flagged))
+
+
+def _rule_flags(bullet: str, facts: list[str], context: str) -> list[str]:
     source = " ".join(facts) + " " + context
     source_lower = source.lower()
     source_numbers = _numbers(source)

@@ -27,6 +27,39 @@ These changes affect several areas; the stories below already account for them.
 - **The Streamlit app is retired.** `app.py`, `resume_maxxer/ui/`, and their tests were removed; they're in git history before Nov 28. React is now the only front end.
 - **Creating a resume from scratch is gone for now.** The Create questionnaire lived only in Streamlit. The app now only improves an existing draft. This was the "creation" in the project's tagline, so either W8 gets an owner before the freeze or the presentation lists it as future work. `llm.draft_bullets` is kept: `run_eval.py` uses it and W8 will need it.
 
+### Branch `jason/all-areas` (Nov 28): progress on every area, owners unchanged
+
+Jason worked on open stories in every area on one branch, ahead of owners being agreed. The Owner column is untouched: owners decide in review whether each piece stays. Nothing here has been run against the real Claude API.
+
+**Stand-in model.** With no key, `RESUME_MAXXER_LLM=standin` makes the app and the evaluation run on replies written ahead of time (`resume_maxxer/standin.py`, `evaluation/standin/`). Claude Code wrote the 82 replies on this branch, acting as the model: bullet drafts for the 20 cases, 40 alignment grades, and one full demo resume. Every stand-in result is labeled as such: a `provider` column in the CSV, a banner and a warning in the app. **Stand-in numbers are a test of the pipeline, not model results.** L1 and E2 stay open until a real-key run.
+
+| Story | Where it stands on this branch |
+| --- | --- |
+| L1 | `python -m resume_maxxer.smoke` calls all six model functions and exits non-zero on any failure. Ready for the first key. **Not run against the API.** |
+| L3 | Done for the rule-based guard. `evaluation/factcheck_set.json` has 40 bullets, 20 with one planted claim (labels by construction; teammates should check them). `python -m evaluation.measure_factcheck`: catches 100% of planted numbers and tool names, 0% of planted claims in plain words, no false alarms. |
+| L4 | `llm.judge_claims` and `unsupported_claims(..., judge=True)`; on in the app only with `RESUME_MAXXER_JUDGE=1`. Measure with `measure_factcheck --judge` once there is a key. **Not measured.** |
+| L6 | Every evaluation reports `usage` (calls, input and output tokens). A dollar estimate appears when `RESUME_MAXXER_PRICE_INPUT` and `_OUTPUT` are set. Needs a real run for numbers. |
+| L7 | `python -m evaluation.alignment_checks stability` (10 cases x 3 runs, plus three junk inputs that should get -1). Needs a key. |
+| L2, L5 | Need people reading model output. Not started. |
+| M3 | Done on synthetic data. `python -m evaluation.calibrate_bands`; `BANDS` are now 0.021 / 0.07 (Youden J 0.82). The old 0.15 / 0.30 labeled every synthetic resume Weak. Re-run after M2. |
+| M4 | Done. C++, C#, F#, .NET, ASP.NET, Node.js, Vue.js and Next.js are kept as tokens and shown with their usual spelling; seven synonyms added. With tests. |
+| M5 | Done. When alignment is -1, missing keywords come from wording overlap (ranked with trained IDF weights when a vectorizer exists, with posting boilerplate filtered out), and the Results page says where they came from. |
+| M7 | `python -m evaluation.alignment_checks length` cuts postings to 25/50/100/200 characters. Needs a key and real postings. |
+| M1, M2, M6 | Need real postings and human ratings. The scripts above are ready for them. |
+| T1 | `python -m evaluation.score_parser` scores the parser against hand-written answer files in `data/resumes/`. The real-layout resumes still need collecting. |
+| T2 | Done for side-by-side columns: PDFs are read in layout mode, and a column gap is found and read one column at a time. Tested on a generated two-column PDF; check it on T1's real files. |
+| T3 | Done. `Resume.other_sections` keeps Awards, Certifications and other unknown sections, exports them in PDF, DOCX and text, and old saved resumes still load. **This changes `models.py`, the shared data model.** |
+| T5 | Done. `pageCount` in the evaluation result, measured by rendering the PDF; the Results page warns above one page. |
+| T8 | Done. Parsing stops early with a 422: over 100,000 characters, over 10 PDF pages, or over 20 MB of Word text. The API passes the upload's file object, so a huge .txt is never read whole. The 5 GB upload cap is unchanged. |
+| T4, T6, T7 | Not started. |
+| W5 | `docs/DEMO_SCRIPT.md`, with a prepared resume in `demo/` that has a full set of stand-in replies. |
+| W6 | Done. A notice on Upload must be acknowledged before the first evaluation. History has "Clear all my data", which removes every `resume-maxxer.*` key. Both are in the e2e walkthrough. |
+| W1, W7, W8 | Not started (W1 needs the hallway test). |
+| E2 | Run in stand-in mode only: `evaluation/standin/results_standin.csv`. **Not a real result.** |
+| E3, E4, E9 | `python -m evaluation.rating_sheets make` writes blind sheets for three raters; `agree` reports Spearman and Cohen's kappa between raters and against each metric. Rubrics are in `docs/RATING_RUBRICS.md`. Needs people. |
+| E5 | Done. `python -m evaluation.make_charts <csv>` writes a results table with Wilcoxon tests and one chart per metric. |
+| E6 | Done. Every run writes a manifest: provider, model, git commit, prompt hashes, vectorizer hash, summary. `run_eval --out` makes a separate repeat run. |
+
 ## Schedule
 
 | Week | Dates | Goal | Checkpoint |
@@ -182,3 +215,11 @@ Work a teammate did in an area they don't own, so credit is clear in the report.
 - **Evaluation and integration:** added `alignment_before` and `alignment_after` columns to `evaluation/run_eval.py` (-1 rows left out of the mean), and made the run fail on a job description under 50 characters. Added `tests/test_backend.py` (alignment grading, pipeline, API).
 - **Retired the Streamlit app** on Nov 28, with the README and work plan updates.
 - **Work plan:** re-scoped the unclaimed areas on Nov 27 to fit the React app, model-graded alignment, and on-device history.
+
+**Jason Zaelit** (branch `jason/all-areas`, Nov 28; see the table under "What changed on Nov 28")
+
+- **LLM and truthfulness:** stand-in provider and its replies; usage tracking; the model judge; the smoke test; the labeled fact-check set and its measurement.
+- **Job matching:** C++/C#/.NET tokens, fallback keywords, band calibration, the length-check script.
+- **Draft parsing and DOCX:** kept sections (`other_sections`), two-column PDFs, parse limits, page count, the parser scoring script.
+- **Web experience:** privacy notice, Clear all my data, stand-in banner, fallback-keyword note, demo script.
+- **Evaluation and integration:** provider column and run manifest in `run_eval.py`, charts and tests, rating sheets and agreement, the stand-in E2 run.

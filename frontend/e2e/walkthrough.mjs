@@ -36,7 +36,9 @@ async function check(name, fn) {
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-const browser = await chromium.launch();
+// E2E_BROWSER_CHANNEL=msedge (or chrome) uses an installed browser instead of
+// Playwright's own Chromium, for machines where that download won't launch.
+const browser = await chromium.launch(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {});
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
@@ -69,6 +71,12 @@ await check("Get started goes to Upload", async () => {
 // --- 2. Upload validation -----------------------------------------------
 await check("Evaluate is disabled with no file and no job description", async () => {
   expect(await evaluateBtn().isDisabled(), "button should be disabled");
+});
+await check("W6: a privacy notice must be acknowledged before the first evaluation", async () => {
+  expect(await page.getByText("Where your resume goes").isVisible(), "privacy notice missing");
+  expect(await page.locator("#evaluate-help").getByText(/note about where your resume goes/).isVisible(), "Evaluate help should mention the notice");
+  await page.getByRole("button", { name: "Got it" }).click();
+  expect(!(await page.getByText("Where your resume goes").isVisible()), "notice should close");
 });
 await check("Short job description keeps Evaluate disabled and shows the minimum", async () => {
   await pick("resume.txt");
@@ -170,6 +178,11 @@ if (WITH_KEY) {
     expect(await page.getByText("Unable to score").isVisible(), "unscorable text missing");
     expect(await page.getByText("Not graded (score: -1)").isVisible(), "-1 caption missing");
     expect(await page.getByText(/No Anthropic API key is set, so alignment could not be graded/).first().isVisible(), "reason missing");
+  });
+  await check("M5: missing keywords still show, from wording overlap, when the model can't grade", async () => {
+    expect(await page.getByRole("heading", { name: "Job keywords" }).isVisible(), "keywords card missing");
+    expect(await page.getByText(/comparing words in the posting/).isVisible(), "fallback note missing");
+    expect(await page.locator(".chip", { hasText: /tableau|dashboards/i }).count() > 0 || await page.getByText(/dashboards/).count() > 0, "no fallback keywords");
   });
   await check("Results: original bullets, warnings, Primary badge", async () => {
     expect(await page.getByText("organized circulation records").first().isVisible(), "bullet missing");
@@ -453,6 +466,16 @@ await check("Dark mode renders", async () => {
   const lastId = await page.evaluate(() => JSON.parse(localStorage.getItem("resume-maxxer.history"))[0].id);
   await go(`/results/${lastId}`);
   await page.screenshot({ path: path.join(SHOTS, "09-results-dark.png"), fullPage: true });
+});
+
+await check("W6: Clear all my data empties history and saved jobs, and the notice shows again", async () => {
+  await go("/history");
+  await page.getByRole("button", { name: "Clear all my data" }).click(); // confirm() accepted above
+  await page.getByText("No submissions yet.").waitFor();
+  const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("resume-maxxer.")));
+  expect(left.length === 0, `left behind: ${left.join(", ")}`);
+  await go("/upload");
+  expect(await page.getByText("Where your resume goes").isVisible(), "privacy notice should show again");
 });
 
 await check("Each evaluation sent exactly one request (5 attempts, one deliberately cut off)", async () => {

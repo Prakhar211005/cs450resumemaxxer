@@ -7,10 +7,20 @@ factcheck.py double-checks the output.
 `_complete` is the only function that talks to the provider. Without an API
 key the public functions return their input unchanged, so the app, the tests
 and the evaluation script all still run.
+
+Providers (see `provider()`):
+- "anthropic": ANTHROPIC_API_KEY is set; requests go to the Claude API.
+- "standin": RESUME_MAXXER_LLM=standin; replies come from a file written
+  ahead of time by a person or an assistant acting as the model
+  (resume_maxxer/standin.py). Results made this way are not Claude API results
+  and are labeled as stand-in everywhere they appear.
+- "none": neither; LLM features fall back.
 """
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import os
 
@@ -93,8 +103,20 @@ _RESUME_SCHEMA = {
         "experience": {"type": "array", "items": _ENTRY_SCHEMA},
         "projects": {"type": "array", "items": _ENTRY_SCHEMA},
         "skills": {"type": "array", "items": {"type": "string"}},
+        "other_sections": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "heading": {"type": "string"},
+                    "lines": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["heading", "lines"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["contact", "education", "experience", "projects", "skills"],
+    "required": ["contact", "education", "experience", "projects", "skills", "other_sections"],
     "additionalProperties": False,
 }
 
@@ -106,19 +128,88 @@ class LLMError(Exception):
 PLACEHOLDER_KEY = "sk-ant-REPLACE_ME"  # the value shipped in .env.example
 
 
-def is_configured() -> bool:
+def _has_key() -> bool:
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if key == PLACEHOLDER_KEY:
         key = ""
     return bool(key or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
 
 
+def provider() -> str:
+    """Where LLM replies come from: "standin", "anthropic", or "none".
+
+    RESUME_MAXXER_LLM=standin wins over a key, so a stand-in run is never
+    mistaken for a real one.
+    """
+    if os.environ.get("RESUME_MAXXER_LLM", "").strip().lower() == "standin":
+        return "standin"
+    return "anthropic" if _has_key() else "none"
+
+
+def is_configured() -> bool:
+    return provider() != "none"
+
+
+# --- token usage (L6) -----------------------------------------------------
+
+_usage: contextvars.ContextVar[dict | None] = contextvars.ContextVar("llm_usage", default=None)
+
+
+def _empty_usage() -> dict:
+    return {"calls": 0, "inputTokens": 0, "outputTokens": 0}
+
+
+@contextlib.contextmanager
+def track_usage():
+    """Count calls and tokens made inside the block:
+
+        with llm.track_usage() as usage:
+            ...
+        usage["calls"], usage["inputTokens"], usage["outputTokens"]
+
+    Stand-in replies count as calls with 0 tokens.
+    """
+    usage = _empty_usage()
+    token = _usage.set(usage)
+    try:
+        yield usage
+    finally:
+        _usage.reset(token)
+
+
+def _record_usage(input_tokens: int = 0, output_tokens: int = 0) -> None:
+    if (usage := _usage.get()) is not None:
+        usage["calls"] += 1
+        usage["inputTokens"] += input_tokens
+        usage["outputTokens"] += output_tokens
+
+
+def estimate_cost(usage: dict) -> float | None:
+    """US dollars for `usage`, from RESUME_MAXXER_PRICE_INPUT and
+    RESUME_MAXXER_PRICE_OUTPUT (dollars per million tokens). None if unset;
+    look the prices up for the model you use rather than trusting a default."""
+    try:
+        price_in = float(os.environ["RESUME_MAXXER_PRICE_INPUT"])
+        price_out = float(os.environ["RESUME_MAXXER_PRICE_OUTPUT"])
+    except (KeyError, ValueError):
+        return None
+    return (usage["inputTokens"] * price_in + usage["outputTokens"] * price_out) / 1_000_000
+
+
 def _model() -> str:
+    if provider() == "standin":
+        return "stand-in (not the Claude API)"
     return os.environ.get("RESUME_MAXXER_MODEL") or DEFAULT_MODEL
 
 
 def _complete(prompt: str, system: str = SYSTEM_PROMPT, schema: dict | None = None) -> str:
     """Send one prompt and return the reply text (JSON text when `schema` is given)."""
+    if provider() == "standin":
+        from resume_maxxer import standin
+
+        reply = standin.complete(prompt, system, schema)
+        _record_usage()
+        return reply
     model = _model()
     output_config: dict = {"effort": "medium"}
     if schema is not None:
@@ -147,6 +238,8 @@ def _complete(prompt: str, system: str = SYSTEM_PROMPT, schema: dict | None = No
     except anthropic.APIConnectionError as error:
         raise LLMError("Could not reach the LLM. Check your internet connection.") from error
 
+    if usage := getattr(response, "usage", None):
+        _record_usage(getattr(usage, "input_tokens", 0) or 0, getattr(usage, "output_tokens", 0) or 0)
     if response.stop_reason == "refusal":
         raise LLMError("The LLM declined this request.")
     if response.stop_reason == "max_tokens":
@@ -240,6 +333,51 @@ def advise(resume_text: str, job_description: str = "") -> str:
     return _complete(prompt)
 
 
+_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {"unsupported_claims": {"type": "array", "items": {"type": "string"}}},
+    "required": ["unsupported_claims"],
+    "additionalProperties": False,
+}
+
+JUDGE_SYSTEM_PROMPT = (
+    "You check resume bullets against the facts a student supplied. You are "
+    "strict: a claim is supported only if the facts state it or it follows "
+    "directly from them. Rewording is fine; new outcomes, scope, numbers, tools, "
+    "or responsibilities are not."
+)
+
+
+def judge_claims(bullet: str, facts: list[str], context: str = "") -> list[str]:
+    """Phrases in `bullet` that `facts` do not support, as judged by the model.
+
+    Catches what factcheck's rules cannot see: invented claims made of ordinary
+    words ("improved team efficiency"). Returns [] without an API key.
+    Raises LLMError if the call fails.
+    """
+    if not is_configured() or not bullet.strip():
+        return []
+    prompt = (
+        "Does the resume bullet below claim anything the student's facts do not support?\n\n"
+        f"<facts>\n{_bullet_list(facts)}\n</facts>\n"
+        f"<context>{context.strip()}</context>\n"
+        f"<bullet>{bullet.strip()}</bullet>\n\n"
+        "List each unsupported claim as a short phrase copied from the bullet. "
+        "Count as unsupported: results, impact, or scale that the facts do not "
+        "state (for example 'improving efficiency', 'for 200 users'), tools or "
+        "skills not in the facts, and responsibilities upgraded beyond the facts "
+        "(for example 'led' when the facts say 'helped'). Do not count stronger "
+        "verbs that mean the same thing or reordered wording. Return an empty "
+        "list if everything is supported."
+    )
+    reply = _complete(prompt, system=JUDGE_SYSTEM_PROMPT, schema=_JUDGE_SCHEMA)
+    try:
+        claims = json.loads(reply)["unsupported_claims"]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise LLMError("The LLM reply was not in the expected format.") from error
+    return [claim.strip() for claim in claims if isinstance(claim, str) and claim.strip()]
+
+
 def structure_resume(resume_text: str) -> dict:
     """Split draft resume text into a dict shaped like Resume.to_dict(),
     except entries carry their original `bullets`. Requires an API key."""
@@ -249,7 +387,10 @@ def structure_resume(resume_text: str) -> dict:
         "Copy the text exactly as written; do not correct, reword, or add "
         "anything. Use an empty string or empty list for anything the resume "
         "does not contain. Put work, internships, and volunteering under "
-        "experience, and class or personal projects under projects."
+        "experience, and class or personal projects under projects. Put every "
+        "other section (awards, certifications, activities, summary...) in "
+        "other_sections with its heading and its lines as written, without "
+        "bullet markers."
     )
     reply = _complete(prompt, schema=_RESUME_SCHEMA)
     try:

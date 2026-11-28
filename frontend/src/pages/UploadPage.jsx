@@ -11,6 +11,7 @@ import {
 } from "../api/client.js";
 import { getPrimary } from "../history/historyStore.js";
 import { useUpload } from "../context/UploadContext.jsx";
+import { acknowledgePrivacy, hasAcknowledgedPrivacy } from "../privacy.js";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export default function UploadPage() {
   const [llmConfigured, setLlmConfigured] = useState(null); // null until the server says
   const [dragging, setDragging] = useState(false);
   const [jobTouched, setJobTouched] = useState(false);
+  const [privacyOk, setPrivacyOk] = useState(hasAcknowledgedPrivacy);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function UploadPage() {
 
   const jobProblem = jobDescriptionProblem(jobDescription);
   const jobLength = jobDescription.trim().length;
-  const ready = !jobProblem && (usePrimary ? Boolean(primary) : Boolean(file));
+  const ready = privacyOk && !jobProblem && (usePrimary ? Boolean(primary) : Boolean(file));
 
   // Say why Evaluate is disabled instead of leaving a grey button (W1).
   const missing = [];
@@ -48,6 +50,7 @@ export default function UploadPage() {
     const short = MIN_JOB_DESCRIPTION_CHARS - jobLength;
     missing.push(jobLength === 0 ? "paste the job description" : `add ${short} more character${short === 1 ? "" : "s"} to the job description`);
   }
+  if (!privacyOk) missing.push("read the note about where your resume goes");
 
   const pick = (picked) => {
     if (!picked) return;
@@ -158,11 +161,32 @@ export default function UploadPage() {
           </span>
         </label>
 
+        {!privacyOk && (
+          <div className="notice privacy-notice" role="note" aria-labelledby="privacy-title">
+            <p><strong id="privacy-title">Where your resume goes</strong></p>
+            <p>
+              When you evaluate, the text of your resume and the job description are sent to our server and,
+              from there, to Anthropic's Claude API to grade and rewrite it. The server keeps nothing.
+            </p>
+            <p>
+              Your results, saved job descriptions, and primary resume stay in this browser on this device.
+              You can remove all of it any time from the History page ("Clear all my data").
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => { acknowledgePrivacy(); setPrivacyOk(true); }}
+            >
+              Got it
+            </button>
+          </div>
+        )}
+
         <div className="actions">
           <button type="submit" className="button primary" disabled={!ready} aria-describedby="evaluate-help">Evaluate resume</button>
           {!ready && missing.length > 0 ? (
             <span id="evaluate-help" className="field-help">
-              To continue, {missing.join(" and ")}.
+              To continue, {missing.length > 2 ? `${missing.slice(0, -1).join(", ")}, and ${missing.at(-1)}` : missing.join(" and ")}.
             </span>
           ) : (
             <span id="evaluate-help" className="field-help">

@@ -14,6 +14,8 @@ export default function Layout() {
   let banner = null;
   if (USING_MOCK) banner = "Demo mode: results are sample data until the backend is connected.";
   else if (offline) banner = "Can't reach the backend. Start it with: uvicorn resume_maxxer.api:app --port 8000";
+  else if (status?.llmProvider === "standin")
+    banner = "Stand-in mode: model replies were written ahead of time, not by the Claude API. Results test the app, not the model.";
   else if (status && !status.llmConfigured)
     banner = "No Anthropic API key is set on the server. Add ANTHROPIC_API_KEY to .env to enable grading and rewrites.";
 

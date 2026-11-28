@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from itertools import zip_longest
 
-from resume_maxxer import factcheck, llm, metrics, parser, similarity
+from resume_maxxer import factcheck, llm, metrics, parser, pdf_export, similarity
 from resume_maxxer.models import Resume
 
 
@@ -31,6 +31,15 @@ def evaluate(
     Raises ValueError if there is no resume text, or the job description is
     shorter than llm.MIN_JOB_DESCRIPTION_CHARS.
     """
+    with llm.track_usage() as usage:
+        evaluation, resume = _evaluate(resume_text, job_description, on_progress)
+    evaluation["usage"] = {**usage, "estimatedCostUsd": llm.estimate_cost(usage)}
+    return evaluation, resume
+
+
+def _evaluate(
+    resume_text: str, job_description: str, on_progress: ProgressCallback | None
+) -> tuple[dict, Resume]:
     progress = {"done": 0, "total": 5}  # alignment, advice, parse, >=1 rewrite, scoring
 
     def step(label: str) -> None:
@@ -56,6 +65,12 @@ def evaluate(
     step("Grading alignment with the job")
     alignment = llm.score_alignment(resume_text, job_description)
     wording = similarity.match_score(resume_text, job_description)
+    if alignment["score"] == llm.UNSCORABLE:
+        # M5: the model couldn't grade, so the missing keywords come from wording overlap.
+        alignment["missingKeywords"] = similarity.missing_keywords(resume_text, job_description)
+        alignment["missingKeywordsSource"] = "wording"
+    else:
+        alignment["missingKeywordsSource"] = "model"
 
     step("Writing advice")
     advice = safe(llm.advise, resume_text, job_description, fallback="")
@@ -103,6 +118,17 @@ def evaluate(
         )
     if not llm.is_configured():
         warnings.append("No Anthropic API key is set, so bullets were not rewritten.")
+    if llm.provider() == "standin":
+        warnings.append(
+            "Stand-in mode: model replies were written ahead of time, not by the Claude API. "
+            "Treat these results as a test of the app, not as real model output."
+        )
+    pages = pdf_export.page_count(resume)
+    if pages > 1:
+        warnings.append(
+            f"Your resume runs to {pages} pages in this template. Most student resumes "
+            "should fit on one page: cut older or less relevant bullets."
+        )
 
     evaluation = {
         "alignment": alignment,
@@ -113,7 +139,9 @@ def evaluate(
         "advice": advice,
         "entries": entries,
         "warnings": warnings,
+        "pageCount": pages,
         "llmConfigured": llm.is_configured(),
+        "llmProvider": llm.provider(),
     }
     if on_progress:
         on_progress(progress["total"], progress["total"], "Done")
@@ -123,13 +151,14 @@ def evaluate(
 def check_bullet(bullet: str, facts: list[str], context: str = "") -> dict:
     """Fact-guard flags and failed clarity checks for one bullet.
 
-    flags: numbers and named terms not in `facts` (factcheck.unsupported_claims).
+    flags: numbers and named terms not in `facts` (factcheck.unsupported_claims),
+      plus the model judge's findings when RESUME_MAXXER_JUDGE=1.
     issues: names of the clarity checks it fails (metrics.bullet_issues).
     """
     if not bullet.strip():
         return {"flags": [], "issues": []}
     return {
-        "flags": factcheck.unsupported_claims(bullet, facts, context),
+        "flags": factcheck.unsupported_claims(bullet, facts, context, judge=factcheck.judge_enabled()),
         "issues": metrics.bullet_issues(bullet),
     }
 
