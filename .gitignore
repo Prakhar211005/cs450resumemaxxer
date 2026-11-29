@@ -17,3 +17,6 @@ evaluation/standin/pending.json
 evaluation/factcheck_results.csv
 # Rating sheets are regenerated from each run (python -m evaluation.rating_sheets make).
 evaluation/ratings/
+evaluation/*_resumes.json
+!evaluation/standin/*_resumes.json
+!evaluation/e2/*_resumes.json

@@ -90,9 +90,13 @@ def draft_after(before: Resume, job_description: str) -> tuple[Resume, list[str]
     return after, errors
 
 
+AFTER_RESUMES: dict[str, dict] = {}  # case -> "after" Resume.to_dict(), saved next to the CSV
+
+
 def evaluate_case(path: Path) -> dict:
     job_description, before = load_case(path)
     after, errors = draft_after(before, job_description)
+    AFTER_RESUMES[path.stem] = after.to_dict()
     return {
         "case": path.stem,
         "provider": llm.provider(),
@@ -172,7 +176,8 @@ def main(argv: list[str] | None = None) -> None:
         print("Warning: LLM not configured, so before and after will be identical.")
     elif llm.provider() == "standin":
         print("Stand-in mode: replies come from evaluation/standin/replies.json, not the Claude API.")
-    rows = [evaluate_case(path) for path in sorted(SYNTHETIC_DIR.glob("*.json"))]
+    with llm.track_usage() as usage:
+        rows = [evaluate_case(path) for path in sorted(SYNTHETIC_DIR.glob("*.json"))]
     if not rows:
         print(f"No cases found in {SYNTHETIC_DIR}")
         return
@@ -181,9 +186,14 @@ def main(argv: list[str] | None = None) -> None:
         writer.writeheader()
         writer.writerows(rows)
     info = manifest(rows, options.out)
+    info["usage"] = {**usage, "estimatedCostUsd": llm.estimate_cost(usage)}  # L6
     manifest_path = options.out.with_name(options.out.stem + "_manifest.json") if options.out != RESULTS_PATH else MANIFEST_PATH
     manifest_path.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {len(rows)} case(s) to {options.out} and settings to {manifest_path}")
+    # The rewritten resumes, so rating sheets and reviews reuse them instead of paying for new calls.
+    resumes_path = options.out.with_name(options.out.stem + "_resumes.json")
+    resumes_path.write_text(json.dumps(AFTER_RESUMES, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {len(rows)} case(s) to {options.out}, settings to {manifest_path}, "
+          f"and rewritten resumes to {resumes_path}")
     if info["llm_errors"]:
         print(f"  {info['llm_errors']} LLM call(s) failed; those entries kept their original facts.")
     for metric, value in info["summary"].items():

@@ -29,13 +29,13 @@ These changes affect several areas; the stories below already account for them.
 
 ### Branch `jason/all-areas` (Nov 28): progress on every area, owners unchanged
 
-Jason worked on open stories in every area on one branch, ahead of owners being agreed. The Owner column is untouched: owners decide in review whether each piece stays. Nothing here has been run against the real Claude API.
+Jason worked on open stories in every area on one branch, ahead of owners being agreed. The Owner column is untouched: owners decide in review whether each piece stays. Only the L1 smoke test and the E2 run have used the real Claude API (Nov 28, about $0.87 in total).
 
 **Stand-in model.** With no key, `RESUME_MAXXER_LLM=standin` makes the app and the evaluation run on replies written ahead of time (`resume_maxxer/standin.py`, `evaluation/standin/`). Claude Code wrote the 82 replies on this branch, acting as the model: bullet drafts for the 20 cases, 40 alignment grades, and one full demo resume. Every stand-in result is labeled as such: a `provider` column in the CSV, a banner and a warning in the app. **Stand-in numbers are a test of the pipeline, not model results.** L1 and E2 stay open until a real-key run.
 
 | Story | Where it stands on this branch |
 | --- | --- |
-| L1 | `python -m resume_maxxer.smoke` calls all six model functions and exits non-zero on any failure. Ready for the first key. **Not run against the API.** |
+| L1 | Done on Nov 28. `python -m resume_maxxer.smoke` passed 6/6 against the real API with Jason's key (about $0.08). The draft rewrite added an unstated detail ("maintaining orderly data for day-to-day reference"), which L2 and L4 should look at. |
 | L3 | Done for the rule-based guard. `evaluation/factcheck_set.json` has 40 bullets, 20 with one planted claim (labels by construction; teammates should check them). `python -m evaluation.measure_factcheck`: catches 100% of planted numbers and tool names, 0% of planted claims in plain words, no false alarms. |
 | L4 | `llm.judge_claims` and `unsupported_claims(..., judge=True)`; on in the app only with `RESUME_MAXXER_JUDGE=1`. Measure with `measure_factcheck --judge` once there is a key. **Not measured.** |
 | L6 | Every evaluation reports `usage` (calls, input and output tokens). A dollar estimate appears when `RESUME_MAXXER_PRICE_INPUT` and `_OUTPUT` are set. Needs a real run for numbers. |
@@ -55,7 +55,7 @@ Jason worked on open stories in every area on one branch, ahead of owners being 
 | W5 | `docs/DEMO_SCRIPT.md`, with a prepared resume in `demo/` that has a full set of stand-in replies. |
 | W6 | Done. A notice on Upload must be acknowledged before the first evaluation. History has "Clear all my data", which removes every `resume-maxxer.*` key. Both are in the e2e walkthrough. |
 | W1, W7, W8 | Not started (W1 needs the hallway test). |
-| E2 | Run in stand-in mode only: `evaluation/standin/results_standin.csv`. **Not a real result.** |
+| E2 | Done on Nov 28 with the real API: `evaluation/e2/` (77 calls, about $0.79). Clarity 0.63 to 0.78, alignment 72.5 to 74.9, rule-based factual accuracy 1.00. **A first read finds about a quarter of rewritten bullets add unstated purpose or outcome clauses the rule-based guard can't see**; see `evaluation/e2/README.md`. The stand-in run stays in `evaluation/standin/` as a pipeline test. |
 | E3, E4, E9 | `python -m evaluation.rating_sheets make` writes blind sheets for three raters; `agree` reports Spearman and Cohen's kappa between raters and against each metric. Rubrics are in `docs/RATING_RUBRICS.md`. Needs people. |
 | E5 | Done. `python -m evaluation.make_charts <csv>` writes a results table with Wilcoxon tests and one chart per metric. |
 | E6 | Done. Every run writes a manifest: provider, model, git commit, prompt hashes, vectorizer hash, summary. `run_eval --out` makes a separate repeat run. |

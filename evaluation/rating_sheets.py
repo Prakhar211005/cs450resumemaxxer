@@ -37,17 +37,28 @@ from statistics import mean
 
 from evaluation.run_eval import SYNTHETIC_DIR, draft_after, load_case
 from resume_maxxer import factcheck, llm, metrics
+from resume_maxxer.models import Resume
 
 RATINGS_DIR = Path(__file__).parent / "ratings"
 RATERS = ("rater_a", "rater_b", "rater_c")
 SEED = 450
 
 
-def _cases() -> list[tuple[str, str, object, object]]:
+def _cases(results_csv: Path | None = None) -> list[tuple[str, str, object, object]]:
+    """(case, job, before, after). The "after" resumes come from the run's
+    <results>_resumes.json when it exists, so no model calls are made again."""
+    saved = {}
+    if results_csv is not None:
+        resumes_path = results_csv.with_name(results_csv.stem + "_resumes.json")
+        if resumes_path.exists():
+            saved = json.loads(resumes_path.read_text(encoding="utf-8"))
     rows = []
     for path in sorted(SYNTHETIC_DIR.glob("*.json")):
         job, before = load_case(path)
-        after, _ = draft_after(before, job)
+        if path.stem in saved:
+            after = Resume.from_dict(saved[path.stem])
+        else:
+            after, _ = draft_after(before, job)
         rows.append((path.stem, job, before, after))
     return rows
 
@@ -62,7 +73,7 @@ def _write(path: Path, header: list[str], rows: list[list]) -> None:
 
 def make(results_csv: Path | None) -> None:
     provider = llm.provider()
-    cases = _cases()
+    cases = _cases(results_csv)
     bullets_before, bullets_after, factual = [], [], []
     for case, _, before, after in cases:
         for b_entry, a_entry in zip(before.experience + before.projects, after.experience + after.projects):
