@@ -29,7 +29,7 @@ These changes affect several areas; the stories below already account for them.
 
 ### Branch `jason/all-areas` (Nov 28): progress on every area, owners unchanged
 
-Jason worked on open stories in every area on one branch, ahead of owners being agreed. The Owner column is untouched: owners decide in review whether each piece stays. Only the L1 smoke test and the E2 run have used the real Claude API (Nov 28, about $0.87 in total).
+Jason worked on open stories in every area on one branch, ahead of owners being agreed. The Owner column is untouched: owners decide in review whether each piece stays. Only the L1 smoke test, the E2 run and one app walkthrough have used the real Claude API (Nov 28, about $0.95 in total).
 
 **Stand-in model.** With no key, `RESUME_MAXXER_LLM=standin` makes the app and the evaluation run on replies written ahead of time (`resume_maxxer/standin.py`, `evaluation/standin/`). Claude Code wrote the 82 replies on this branch, acting as the model: bullet drafts for the 20 cases, 40 alignment grades, and one full demo resume. Every stand-in result is labeled as such: a `provider` column in the CSV, a banner and a warning in the app. **Stand-in numbers are a test of the pipeline, not model results.** L1 and E2 stay open until a real-key run.
 
@@ -56,6 +56,7 @@ Jason worked on open stories in every area on one branch, ahead of owners being 
 | W6 | Done. A notice on Upload must be acknowledged before the first evaluation. History has "Clear all my data", which removes every `resume-maxxer.*` key. Both are in the e2e walkthrough. |
 | W1, W7, W8 | Not started (W1 needs the hallway test). |
 | E2 | Done on Nov 28 with the real API: `evaluation/e2/` (77 calls, about $0.79). Clarity 0.63 to 0.78, alignment 72.5 to 74.9, rule-based factual accuracy 1.00. **A first read finds about a quarter of rewritten bullets add unstated purpose or outcome clauses the rule-based guard can't see**; see `evaluation/e2/README.md`. The stand-in run stays in `evaluation/standin/` as a pipeline test. |
+| B8 (partial) | On Nov 28 one resume (`demo/jordan_lee_resume.txt` plus an Awards section) went through the React app with the real key: upload, streamed progress, a 67/100 grade with keywords and summary, eight-point writing advice, six rewritten bullets, the Awards section kept, and PDF and text downloads. 5 calls, about $0.08. Two of the six rewrites added unstated clauses ("to keep information accurate and accessible") with no fact flag, as in E2. The rest of the B8 walkthrough (bad file, the 30 limit, primary resume, every page) still needs the real-key e2e run. |
 | E3, E4, E9 | `python -m evaluation.rating_sheets make` writes blind sheets for three raters; `agree` reports Spearman and Cohen's kappa between raters and against each metric. Rubrics are in `docs/RATING_RUBRICS.md`. Needs people. |
 | E5 | Done. `python -m evaluation.make_charts <csv>` writes a results table with Wilcoxon tests and one chart per metric. |
 | E6 | Done. Every run writes a manifest: provider, model, git commit, prompt hashes, vectorizer hash, summary. `run_eval --out` makes a separate repeat run. |
