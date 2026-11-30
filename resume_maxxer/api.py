@@ -35,7 +35,9 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024
 app = FastAPI(title="Resume Maxxer API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("RESUME_MAXXER_CORS", "http://localhost:5173").split(","),
+    # `or`, not a default argument: .env.example ships RESUME_MAXXER_CORS= (empty),
+    # which must still mean "use the default", not "allow nothing".
+    allow_origins=[o.strip() for o in (os.environ.get("RESUME_MAXXER_CORS") or "http://localhost:5173").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )

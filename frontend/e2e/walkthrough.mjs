@@ -73,10 +73,10 @@ await check("Evaluate is disabled with no file and no job description", async ()
   expect(await evaluateBtn().isDisabled(), "button should be disabled");
 });
 await check("W6: a privacy notice must be acknowledged before the first evaluation", async () => {
-  expect(await page.getByText("Where your resume goes").isVisible(), "privacy notice missing");
+  expect(await page.getByText("Where your resume goes", { exact: true }).isVisible(), "privacy notice missing");
   expect(await page.locator("#evaluate-help").getByText(/note about where your resume goes/).isVisible(), "Evaluate help should mention the notice");
   await page.getByRole("button", { name: "Got it" }).click();
-  expect(!(await page.getByText("Where your resume goes").isVisible()), "notice should close");
+  expect(!(await page.getByText("Where your resume goes", { exact: true }).isVisible()), "notice should close");
 });
 await check("Short job description keeps Evaluate disabled and shows the minimum", async () => {
   await pick("resume.txt");
@@ -475,7 +475,7 @@ await check("W6: Clear all my data empties history and saved jobs, and the notic
   const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("resume-maxxer.")));
   expect(left.length === 0, `left behind: ${left.join(", ")}`);
   await go("/upload");
-  expect(await page.getByText("Where your resume goes").isVisible(), "privacy notice should show again");
+  expect(await page.getByText("Where your resume goes", { exact: true }).isVisible(), "privacy notice should show again");
 });
 
 await check("Each evaluation sent exactly one request (5 attempts, one deliberately cut off)", async () => {

@@ -100,7 +100,10 @@ def _check_length(text: str) -> str:
 def _read_txt(data) -> str:
     # Read at most a little past the limit (4 bytes per character worst case).
     raw = data[: MAX_TEXT_CHARS * 4 + 1] if isinstance(data, (bytes, bytearray)) else data.read(MAX_TEXT_CHARS * 4 + 1)
-    return _check_length(raw.decode("utf-8", errors="replace"))
+    text = raw.decode("utf-8", errors="replace")
+    # Windows (\r\n) and old Mac (\r) line endings read the same as \n, so the same
+    # resume gives the same text on every machine (and matches stand-in replies).
+    return _check_length(text.replace("\r\n", "\n").replace("\r", "\n"))
 
 
 def _read_docx(data) -> str:

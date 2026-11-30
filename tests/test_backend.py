@@ -313,3 +313,26 @@ def test_regenerate_asks_for_different_wording(fake_llm, monkeypatch):
     )
     assert "Do not reuse the wording" in prompts[0]
     assert "Organized 2 years of records" in prompts[0]
+
+
+def test_txt_line_endings_are_normalized():
+    """A .txt saved on Windows reads the same as one saved on macOS/Linux."""
+    from resume_maxxer import parser
+
+    unix = parser.extract_text("r.txt", b"Jordan Lee\nEXPERIENCE\n- organized records\n")
+    windows = parser.extract_text("r.txt", b"Jordan Lee\r\nEXPERIENCE\r\n- organized records\r\n")
+    assert windows == unix and "\r" not in windows
+
+
+def test_empty_cors_setting_falls_back_to_the_default(monkeypatch):
+    """A .env copied from .env.example has RESUME_MAXXER_CORS= (empty)."""
+    import importlib
+
+    monkeypatch.setenv("RESUME_MAXXER_CORS", "")
+    fresh = importlib.reload(api)
+    try:
+        response = TestClient(fresh.app).get("/api/status", headers={"Origin": "http://localhost:5173"})
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    finally:
+        monkeypatch.delenv("RESUME_MAXXER_CORS")
+        importlib.reload(api)

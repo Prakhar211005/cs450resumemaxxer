@@ -2,7 +2,10 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# Secrets: the Anthropic API key lives in .env and must never be committed.
 .env
+.env.*
+!.env.example
 evaluation/results.csv
 
 # Fetched data and trained models stay local; see data/README.md.
