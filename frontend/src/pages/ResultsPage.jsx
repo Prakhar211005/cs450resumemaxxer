@@ -48,7 +48,10 @@ export default function ResultsPage() {
       <section className="narrow center">
         <h1>Submission not found</h1>
         <p className="muted">It may have been removed to stay under the 30-submission limit.</p>
-        <div className="actions"><Link to="/" className="button primary">Return to welcome page</Link></div>
+        <div className="actions">
+          <Link to="/history" className="button primary">Go to history</Link>
+          <Link to="/upload" className="button">Evaluate a resume</Link>
+        </div>
       </section>
     );
   }
@@ -88,15 +91,14 @@ export default function ResultsPage() {
           <h1>Evaluation results {isPrimary && <span className="badge">Primary</span>}</h1>
           <p className="muted">{fileName} · {new Date(createdAt).toLocaleString()}</p>
         </div>
-        <div className="actions">
-          <button className="button" onClick={togglePrimary}>
-            {isPrimary ? "Unset primary resume" : "Set as primary resume"}
-          </button>
+        <div className="actions results-actions">
+          <DownloadMenu submission={submission} onError={setActionError} />
           <button className="button" onClick={() => { setJobDescription(submission.jobDescription); navigate("/upload"); }}>
             Reuse job description
           </button>
-          <Link to="/" className="button">Return to welcome page</Link>
-          <DownloadMenu submission={submission} onError={setActionError} />
+          <button className="button" onClick={togglePrimary}>
+            {isPrimary ? "Unset primary resume" : "Set as primary resume"}
+          </button>
         </div>
       </div>
       {actionError && <p className="notice error">{actionError}</p>}
@@ -115,6 +117,13 @@ export default function ResultsPage() {
           caption={scored ? `${alignment.band} alignment` : "Not graded (score: -1)"}
         >
           {alignment.summary && <p className="score-summary">{alignment.summary}</p>}
+          {!scored && (
+            <p className="score-summary muted">
+              {canRegenerate
+                ? "What to do: check that the job description is the full posting, then evaluate again."
+                : "What to do: grading needs an Anthropic API key on the server. Ask whoever runs the app to add one, then evaluate again."}
+            </p>
+          )}
         </ScoreCard>
         <ScoreCard
           label="Clarity"

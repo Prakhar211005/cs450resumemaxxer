@@ -31,6 +31,7 @@ Other commands:
 ```
 pytest                          # backend unit and API tests
 cd frontend && npm run e2e      # browser walkthrough (servers running; see frontend/README.md)
+cd frontend && npm run demo:check   # rehearse docs/DEMO_SCRIPT.md (servers running; stand-in mode is free)
 python -m evaluation.run_eval   # test plan, writes evaluation/results.csv and run_manifest.json
 python -m resume_maxxer.train   # fit TF-IDF on data/job_postings/
 python -m resume_maxxer.smoke   # first thing to run with a new key: calls every model function once

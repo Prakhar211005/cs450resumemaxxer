@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "e2e": "node e2e/walkthrough.mjs"
+    "e2e": "node e2e/walkthrough.mjs",
+    "demo:check": "node e2e/demo.mjs"
   },
   "dependencies": {
     "mammoth": "1.8.0",

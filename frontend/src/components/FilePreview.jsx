@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SUPPORTED_EXTENSIONS, fileExtension } from "../api/client.js";
+import useDialogFocus from "./useDialogFocus.js";
 
 // Uploads can be up to 5 GB, so never load a whole large file into the tab.
 const TEXT_PREVIEW_BYTES = 256 * 1024; // .txt: show only the start
@@ -49,13 +50,9 @@ export default function FilePreview({ file }) {
     };
   }, [file, extension]);
 
-  // Close the expanded view with Escape.
-  useEffect(() => {
-    if (!expanded) return;
-    const onKey = (e) => e.key === "Escape" && setExpanded(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [expanded]);
+  // Escape closes the expanded view, Tab stays inside it, and focus returns to Expand (W7).
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef, expanded, () => setExpanded(false));
 
   const body = (() => {
     switch (state.kind) {
@@ -94,10 +91,10 @@ export default function FilePreview({ file }) {
 
       {expanded && (
         <div className="modal-backdrop" onClick={() => setExpanded(false)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} onClick={(e) => e.stopPropagation()}>
+          <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} onClick={(e) => e.stopPropagation()}>
             <div className="preview-bar">
               <strong>{file.name}</strong>
-              <button type="button" className="button small" onClick={() => setExpanded(false)} autoFocus>Close</button>
+              <button type="button" className="button small" onClick={() => setExpanded(false)}>Close</button>
             </div>
             <div className="modal-body">{body}</div>
           </div>
