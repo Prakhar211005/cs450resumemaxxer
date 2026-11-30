@@ -1,0 +1,20 @@
+{
+  "48593040a4879cce": {
+    "scorable": true,
+    "score": 63,
+    "matched_keywords": ["Tableau", "clean spreadsheets", "present findings", "Excel"],
+    "missing_keywords": ["SQL queries", "dashboards", "business partners"],
+    "summary": "Your Tableau charts, CSV cleaning, and Excel pivot tables match the core of this internship. SQL is only in your skills list, and the posting asks for dashboards and work with business partners; show a query you wrote and who used your findings, if you have done that."
+  },
+  "3e6d0d8620f2e62f": "1. **\"used Excel filters and pivot tables\"**: start with what you did with them. A line like \"Summarized circulation records with Excel pivot tables\" shows the skill and the purpose. If you know how many records, add the number.\n2. **SQL appears only under Skills.** The posting leads with SQL queries. If you wrote queries in a class or project, add a bullet that says what the query answered.\n3. **\"made charts in Tableau\"**: the posting asks for dashboards. If your charts were combined into one view, call it a dashboard; if not, keep \"charts\".\n4. **\"presented findings to the class\"**: say what the main finding was. One concrete result makes this bullet much stronger.\n5. **\"cleaned a small CSV dataset\"**: name what you fixed (missing values, duplicates, formats) and roughly how many rows. Ask yourself for the number rather than guessing it.\n6. **\"answered questions from students\"**: this is the least relevant bullet for a data role. Move it last or cut it if you need space.\n7. **Order**: put the Book Trends Report above the library job, or at least lead each entry with its most data-related bullet, since that is what the posting cares about.",
+  "b1b7263240a92329": {
+    "contact": {"name": "Jordan Lee", "email": "jordan.lee@example.edu", "phone": "555-0102", "links": []},
+    "education": [{"school": "North Valley University", "degree": "B.S. Information Systems", "dates": "May 2028", "details": ""}],
+    "experience": [{"title": "Student Assistant", "organization": "University Library", "dates": "Sep 2025 - Present", "bullets": ["organized circulation records", "answered questions from students", "used Excel filters and pivot tables"]}],
+    "projects": [{"title": "Book Trends Report", "organization": "Analytics class", "dates": "Spring 2026", "bullets": ["cleaned a small CSV dataset", "made charts in Tableau", "presented findings to the class"]}],
+    "skills": ["SQL", "Excel", "Tableau"],
+    "other_sections": []
+  },
+  "40dbec1132b59b1d": ["Organized circulation records for the University Library", "Answered research and service questions from students", "Analyzed records with Excel filters and pivot tables"],
+  "b7d80fa62472c01c": ["Cleaned a small CSV dataset to prepare it for analysis", "Built charts of book trends in Tableau", "Presented findings from the analysis to the class"]
+}

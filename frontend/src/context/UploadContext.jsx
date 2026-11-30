@@ -31,7 +31,10 @@ export function UploadProvider({ children }) {
   const fileName = file?.name ?? previousFileName;
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ jobDescription, usePrimary, makePrimary, fileName }));
+      // An empty form needs no saving, so "Clear all my data" (W6) leaves nothing behind.
+      if (jobDescription || usePrimary || makePrimary || fileName)
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ jobDescription, usePrimary, makePrimary, fileName }));
+      else localStorage.removeItem(DRAFT_KEY);
     } catch {
       // Storage blocked or full: the form still works, it just won't survive a reload.
     }

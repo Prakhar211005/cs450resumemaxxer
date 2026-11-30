@@ -31,8 +31,20 @@ Other commands:
 ```
 pytest                          # backend unit and API tests
 cd frontend && npm run e2e      # browser walkthrough (servers running; see frontend/README.md)
-python -m evaluation.run_eval   # test plan, writes evaluation/results.csv
+python -m evaluation.run_eval   # test plan, writes evaluation/results.csv and run_manifest.json
 python -m resume_maxxer.train   # fit TF-IDF on data/job_postings/
+python -m resume_maxxer.smoke   # first thing to run with a new key: calls every model function once
+```
+
+Evaluation tools (see each file's docstring):
+
+```
+python -m evaluation.make_charts [results.csv]        # results table, Wilcoxon tests, one chart per metric
+python -m evaluation.measure_factcheck [--judge]      # fact guard catch rate on the labeled set
+python -m evaluation.calibrate_bands                  # wording-overlap band cut-offs from data
+python -m evaluation.rating_sheets make | agree       # sheets for human raters, then agreement
+python -m evaluation.alignment_checks stability|length  # alignment grade stability, job description minimum
+python -m evaluation.score_parser [folder]            # parser accuracy on hand-labeled resumes
 ```
 
 ## LLM setup
@@ -41,12 +53,18 @@ The app uses Claude through the Anthropic SDK. Copy `.env.example` to `.env` and
 
 Resume text is sent to the Anthropic API when a key is set. Tell anyone whose resume you test with.
 
+### Stand-in mode (no key yet)
+
+`RESUME_MAXXER_LLM=standin` replaces API calls with replies written ahead of time in `evaluation/standin/replies.json`. The 20 evaluation cases and the demo resume in `demo/` have full sets of replies, so the app and `run_eval` run end to end. Any other request is saved as pending and falls back as if the call failed. The app shows a banner and a warning, and `run_eval` writes `provider=standin` on every row. **Stand-in results are a test of the pipeline, not model results.** See `evaluation/standin/README.md`.
+
 ## How it fits together
 
 | Piece | File |
 | --- | --- |
 | Data model (`Resume`, `Entry`, ...) | `resume_maxxer/models.py` |
 | LLM prompts and the one provider call | `resume_maxxer/llm.py` |
+| Stand-in replies used instead of the API when RESUME_MAXXER_LLM=standin | `resume_maxxer/standin.py`, `evaluation/standin/` |
+| One call to every model function, for a new key | `resume_maxxer/smoke.py` |
 | Fact guard: flags numbers and names not in the user's input | `resume_maxxer/factcheck.py` |
 | Clarity score for bullets | `resume_maxxer/metrics.py` |
 | TF-IDF + cosine similarity against a target job | `resume_maxxer/similarity.py` |

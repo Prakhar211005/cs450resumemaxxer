@@ -9,6 +9,7 @@ import {
   scrapOlderDrafts,
   setPrimary,
 } from "../history/historyStore.js";
+import { clearAllData } from "../privacy.js";
 
 const KEEP_OPTIONS = [0, 1, 3, 5, 10, 20];
 
@@ -46,6 +47,16 @@ export default function HistoryPage() {
     const label = keep === 0 ? "all drafts" : `all but the newest ${keep} draft${keep === 1 ? "" : "s"}`;
     if (!confirm(`Delete ${label}? Your primary resume is kept.`)) return;
     run(() => scrapOlderDrafts(keep), (deleted) => `Deleted ${deleted} older draft${deleted === 1 ? "" : "s"}.`);
+  };
+
+  const clearEverything = () => {
+    if (!confirm(
+      "Delete everything this app saved on this device? This removes all submissions (including your " +
+      "primary resume), saved job descriptions, and the upload form. It can't be undone."
+    )) return;
+    clearAllData();
+    // Reload so in-memory state (the upload form, the privacy notice) starts fresh too.
+    window.location.reload();
   };
 
   if (submissions === null) return <p className="muted">Loading…</p>;
@@ -139,6 +150,15 @@ export default function HistoryPage() {
           </table>
         </div>
       )}
+
+      <div className="card clear-data">
+        <h2>Your data</h2>
+        <p className="muted">
+          Submissions, saved job descriptions, and your upload form are kept only in this browser. The server
+          stores nothing.
+        </p>
+        <button className="button danger" onClick={clearEverything}>Clear all my data</button>
+      </div>
     </section>
   );
 }

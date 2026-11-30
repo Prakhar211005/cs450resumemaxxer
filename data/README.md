@@ -25,3 +25,7 @@ Write down where it came from and its license or terms of use in this file, so t
 | Source | What | Added by | Terms |
 | --- | --- | --- | --- |
 | _none yet_ | | | |
+
+## Hand-labeled resumes for parser scoring (T1)
+
+Put each test resume in `resumes/` with an answer file next to it: `name.docx` and `name.expected.json`, shaped like `Resume.to_dict()` with each entry's bullets under `facts`. Write the answer from the visible resume, not from the parser's output. Then run `python -m evaluation.score_parser`. Use real templates (Word, Google Docs, Overleaf) with made-up content.

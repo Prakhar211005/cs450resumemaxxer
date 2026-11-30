@@ -39,12 +39,22 @@ class Entry:
 
 
 @dataclass
+class Section:
+    """A section the app has no special handling for (Awards, Certifications,
+    Activities...). Kept and exported as written, never rewritten."""
+
+    heading: str = ""
+    lines: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Resume:
     contact: Contact = field(default_factory=Contact)
     education: list[Education] = field(default_factory=list)
     experience: list[Entry] = field(default_factory=list)
     projects: list[Entry] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)
+    other_sections: list[Section] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -57,6 +67,8 @@ class Resume:
             experience=[Entry(**e) for e in data.get("experience", [])],
             projects=[Entry(**e) for e in data.get("projects", [])],
             skills=list(data.get("skills", [])),
+            # Older saved resumes (browser history) have no other_sections.
+            other_sections=[Section(**s) for s in data.get("other_sections") or []],
         )
 
     def to_text(self) -> str:
@@ -68,4 +80,6 @@ class Resume:
             lines += [entry.title, entry.organization]
             lines += entry.bullets or entry.facts
         lines.append(", ".join(self.skills))
+        for section in self.other_sections:
+            lines += [section.heading, *section.lines]
         return "\n".join(line for line in lines if line)

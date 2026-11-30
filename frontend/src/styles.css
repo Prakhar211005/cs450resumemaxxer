@@ -331,3 +331,8 @@ textarea[aria-invalid="true"], textarea[aria-invalid="true"]:focus {
   border-color: var(--danger);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, transparent);
 }
+
+/* W6: privacy notice and Clear all my data */
+.privacy-notice .button { margin-top: 0.4rem; }
+.clear-data { margin-top: 1.5rem; }
+.clear-data .button { margin-top: 0.4rem; }

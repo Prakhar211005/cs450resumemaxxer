@@ -103,8 +103,22 @@ def build_pdf(resume: Resume) -> bytes:
     if resume.skills:
         pdf.section_heading("Skills")
         pdf.paragraph(", ".join(resume.skills))
+    for other in resume.other_sections:
+        pdf.section_heading(other.heading)
+        for line in other.lines:
+            pdf.paragraph(line)
 
     return bytes(pdf.output())
+
+
+def page_count(resume: Resume) -> int:
+    """Pages the exported PDF takes. The DOCX uses the same margins and a
+    similar font size, so this is also the estimate shown before download."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    return len(PdfReader(BytesIO(build_pdf(resume))).pages)
 
 
 def build_text(resume: Resume) -> str:
@@ -140,4 +154,7 @@ def build_text(resume: Resume) -> str:
     if resume.skills:
         section("Skills")
         lines.append(", ".join(resume.skills))
+    for other in resume.other_sections:
+        section(other.heading)
+        lines.extend(other.lines)
     return "\n".join(lines).strip() + "\n"

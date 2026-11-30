@@ -2,7 +2,10 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# Secrets: the Anthropic API key lives in .env and must never be committed.
 .env
+.env.*
+!.env.example
 evaluation/results.csv
 
 # Fetched data and trained models stay local; see data/README.md.
@@ -12,3 +15,11 @@ models/*
 !data/job_postings/.gitkeep
 !data/resumes/.gitkeep
 !models/.gitkeep
+evaluation/run_manifest.json
+evaluation/standin/pending.json
+evaluation/factcheck_results.csv
+# Rating sheets are regenerated from each run (python -m evaluation.rating_sheets make).
+evaluation/ratings/
+evaluation/*_resumes.json
+!evaluation/standin/*_resumes.json
+!evaluation/e2/*_resumes.json

@@ -12,7 +12,7 @@ from docx.text.paragraph import Paragraph
 from pypdf import PdfReader
 
 from resume_maxxer import llm
-from resume_maxxer.models import Contact, Education, Entry, Resume
+from resume_maxxer.models import Contact, Education, Entry, Resume, Section
 
 SUPPORTED_EXTENSIONS = ["docx", "pdf", "txt"]
 
@@ -25,6 +25,15 @@ SECTION_ALIASES = {
     },
     "projects": {"projects", "academic projects", "personal projects", "class projects"},
     "skills": {"skills", "technical skills", "skills and interests"},
+}  # fmt: skip
+
+# Headings kept as other_sections even when not written in capitals.
+OTHER_HEADINGS = {
+    "awards", "honors", "honors and awards", "awards and honors", "certifications",
+    "certificates", "licenses and certifications", "activities", "extracurricular activities",
+    "publications", "languages", "interests", "relevant coursework", "coursework",
+    "involvement", "campus involvement", "achievements", "summary", "objective",
+    "professional summary", "references",
 }  # fmt: skip
 
 _BULLET_RE = re.compile(r"^\s*(?:[•·▪●◦○*–—-]|\d+[.)])\s+")
@@ -67,35 +76,152 @@ def _docx_lines(parent) -> list[str]:
     return lines
 
 
-def extract_text(filename: str, data: bytes) -> str:
-    """Return the plain text of an uploaded resume file."""
+# Limits so a huge or strange upload fails fast with a clear message (T8).
+# A resume is a few thousand characters on one or two pages.
+MAX_TEXT_CHARS = 100_000
+MAX_PDF_PAGES = 10
+MAX_DOCX_XML_BYTES = 20 * 1024 * 1024  # uncompressed word/document.xml
+
+TOO_LONG = (
+    "This file is too long to be a resume (over {limit}). Upload a resume of a few pages."
+)
+
+
+def _read_all(data) -> bytes:
+    return data if isinstance(data, (bytes, bytearray)) else data.read()
+
+
+def _check_length(text: str) -> str:
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValueError(TOO_LONG.format(limit=f"{MAX_TEXT_CHARS:,} characters"))
+    return text
+
+
+def _read_txt(data) -> str:
+    # Read at most a little past the limit (4 bytes per character worst case).
+    raw = data[: MAX_TEXT_CHARS * 4 + 1] if isinstance(data, (bytes, bytearray)) else data.read(MAX_TEXT_CHARS * 4 + 1)
+    text = raw.decode("utf-8", errors="replace")
+    # Windows (\r\n) and old Mac (\r) line endings read the same as \n, so the same
+    # resume gives the same text on every machine (and matches stand-in replies).
+    return _check_length(text.replace("\r\n", "\n").replace("\r", "\n"))
+
+
+def _read_docx(data) -> str:
+    import zipfile
+
+    stream = BytesIO(data) if isinstance(data, (bytes, bytearray)) else data
+    try:
+        with zipfile.ZipFile(stream) as archive:
+            size = archive.getinfo("word/document.xml").file_size
+    except (zipfile.BadZipFile, KeyError) as error:
+        raise ValueError("Could not read that Word file. Try saving it again as .docx.") from error
+    if size > MAX_DOCX_XML_BYTES:
+        raise ValueError(TOO_LONG.format(limit="20 MB of text"))
+    stream.seek(0)
+    return _check_length("\n".join(_docx_lines(Document(stream))))
+
+
+# --- PDF columns (T2) ---
+
+_GAP = 3  # spaces that separate two columns in layout-mode text
+
+
+def _gutter(lines: list[str]) -> int | None:
+    """Column where a two-column layout splits, or None for one column.
+
+    Looks for a position that is blank (inside a run of at least _GAP spaces)
+    in most lines while many lines have text on both sides of it.
+    """
+    lines = [line.rstrip() for line in lines if line.strip()]
+    if len(lines) < 8:
+        return None
+    width = max(len(line) for line in lines)
+    best, best_score = None, 0.0
+    for column in range(int(width * 0.25), int(width * 0.75)):
+        blank = both = 0
+        for line in lines:
+            window = line[max(column - 1, 0) : column + _GAP - 1]
+            if len(line) <= column or not window.strip():
+                blank += 1
+                if line[:column].strip() and line[column:].strip():
+                    both += 1
+        if blank / len(lines) >= 0.9 and both / len(lines) >= 0.3:
+            score = both / len(lines)
+            if score > best_score:
+                best, best_score = column, score
+    return best
+
+
+def _split_columns(page_text: str) -> str:
+    lines = page_text.splitlines()
+    column = _gutter(lines)
+    if column is None:
+        return page_text
+    left = [line[:column].strip() for line in lines]
+    right = [line[column:].strip() for line in lines]
+    return "\n".join(part for part in left + right if part)
+
+
+def _read_pdf(data) -> str:
+    reader = PdfReader(BytesIO(data) if isinstance(data, (bytes, bytearray)) else data)
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise ValueError(TOO_LONG.format(limit=f"{MAX_PDF_PAGES} pages"))
+    texts = []
+    for page in reader.pages:
+        try:
+            layout = page.extract_text(extraction_mode="layout") or ""
+        except Exception:  # layout mode fails on some odd PDFs; plain mode still works
+            layout = ""
+        if layout and _gutter(layout.splitlines()) is not None:
+            texts.append(_split_columns(layout))
+        else:
+            texts.append(page.extract_text() or "")
+        _check_length("\n".join(texts))
+    text = "\n".join(texts)
+    if not text.strip():
+        raise ValueError("No text found in this PDF. Scanned PDFs are not supported.")
+    return text
+
+
+def extract_text(filename: str, data) -> str:
+    """Return the plain text of an uploaded resume file.
+
+    `data` is the file's bytes or a binary file object (the API passes the
+    upload's file so a huge file is not read into memory first). Raises
+    ValueError with a message for the student when the file can't be used.
+    """
     extension = Path(filename).suffix.lower().lstrip(".")
     if extension == "txt":
-        return data.decode("utf-8", errors="replace")
+        return _read_txt(data)
     if extension == "docx":
-        return "\n".join(_docx_lines(Document(BytesIO(data))))
+        return _read_docx(data)
     if extension == "pdf":
-        # TODO: two-column PDFs come out with the columns interleaved.
-        pages = PdfReader(BytesIO(data)).pages
-        text = "\n".join(page.extract_text() or "" for page in pages)
-        if not text.strip():
-            raise ValueError("No text found in this PDF. Scanned PDFs are not supported.")
-        return text
+        return _read_pdf(data)
     raise ValueError(f"Unsupported file type: .{extension}")
 
 
 # --- structure ---------------------------------------------------------
 
 
+_OTHER = "other:"  # prefix for the key of a section kept as written
+
+
 def _section_of(line: str) -> str | None:
-    """Section key if the line is a known heading, "" for an unknown
-    all-caps heading (its content is skipped), None for ordinary text."""
-    heading = line.strip().rstrip(":").lower()
+    """Section key if the line is a heading, None for ordinary text.
+
+    Known headings map to education/experience/projects/skills. Other headings
+    (all caps, or a common one like "Awards") get the key "other:<Heading>",
+    and their lines are kept in Resume.other_sections.
+    """
+    heading = line.strip().rstrip(":").strip()
+    lowered = heading.lower()
     for section, aliases in SECTION_ALIASES.items():
-        if heading in aliases:
+        if lowered in aliases:
             return section
-    if line.isupper() and len(line.split()) <= 4 and not _BULLET_RE.match(line):
-        return ""
+    if _BULLET_RE.match(line) or not heading:
+        return None
+    if lowered in OTHER_HEADINGS or (line.isupper() and len(line.split()) <= 4):
+        return _OTHER + heading
     return None
 
 
@@ -186,13 +312,28 @@ def parse_resume_heuristic(text: str) -> Resume:
         experience=_parse_entries(sections.get("experience", [])),
         projects=_parse_entries(sections.get("projects", [])),
         skills=_parse_skills(sections.get("skills", [])),
+        other_sections=[
+            Section(heading=_heading_case(key[len(_OTHER):]), lines=[_BULLET_RE.sub("", l).strip() for l in lines])
+            for key, lines in sections.items()
+            if key.startswith(_OTHER) and lines
+        ],
     )
+
+
+def _heading_case(heading: str) -> str:
+    """ "HONORS AND AWARDS" -> "Honors and Awards"; leaves mixed case alone."""
+    if not heading.isupper():
+        return heading
+    small = {"and", "of", "the", "in", "for", "&"}
+    words = heading.lower().split()
+    return " ".join(w if w in small and i else w.capitalize() for i, w in enumerate(words))
 
 
 def _from_llm(text: str) -> Resume:
     data = llm.structure_resume(text)
     for entry in data["experience"] + data["projects"]:
         entry["facts"] = entry.pop("bullets")
+    data["other_sections"] = [s for s in data.get("other_sections", []) if s.get("lines")]
     return Resume.from_dict(data)
 
 

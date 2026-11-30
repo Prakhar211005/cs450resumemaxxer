@@ -35,7 +35,9 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024
 app = FastAPI(title="Resume Maxxer API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("RESUME_MAXXER_CORS", "http://localhost:5173").split(","),
+    # `or`, not a default argument: .env.example ships RESUME_MAXXER_CORS= (empty),
+    # which must still mean "use the default", not "allow nothing".
+    allow_origins=[o.strip() for o in (os.environ.get("RESUME_MAXXER_CORS") or "http://localhost:5173").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -46,6 +48,7 @@ def status() -> dict:
     """Lets the frontend show whether the LLM is set up (never the key itself)."""
     return {
         "llmConfigured": llm.is_configured(),
+        "llmProvider": llm.provider(),
         "model": llm._model(),
         "minJobDescriptionChars": llm.MIN_JOB_DESCRIPTION_CHARS,
         "maxUploadBytes": MAX_UPLOAD_BYTES,
@@ -65,9 +68,9 @@ def _read_upload(file: UploadFile) -> tuple[str, str]:
     file.file.seek(0)
     if size > MAX_UPLOAD_BYTES:
         raise HTTPException(422, "That file is larger than 5 GB.")
-    data = file.file.read()
     try:
-        text = parser.extract_text(name, data)
+        # The file object, not its bytes: the parser stops early on huge files (T8).
+        text = parser.extract_text(name, file.file)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:  # corrupt or mislabeled file

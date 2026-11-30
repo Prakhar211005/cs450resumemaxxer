@@ -2,7 +2,8 @@
 
 Single-column template: plain paragraphs and real Word list items, no tables
 or text boxes, so applicant tracking systems can read it.
-TODO: warn when the resume runs past one page.
+Page length is estimated with pdf_export.page_count (same margins), and the
+Results page warns before download when it runs past one page.
 TODO: offer more than one template.
 """
 
@@ -105,6 +106,11 @@ def build_docx(resume: Resume) -> bytes:
     if resume.skills:
         _section_heading(doc, "Skills")
         doc.add_paragraph(", ".join(resume.skills))
+
+    for other in resume.other_sections:
+        _section_heading(doc, other.heading)
+        for line in other.lines:
+            doc.add_paragraph(line).paragraph_format.space_after = Pt(0)
 
     buffer = BytesIO()
     doc.save(buffer)

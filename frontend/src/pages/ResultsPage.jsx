@@ -130,10 +130,16 @@ export default function ResultsPage() {
         )}
       </div>
 
-      {scored && (alignment.matchedKeywords.length > 0 || alignment.missingKeywords.length > 0) && (
+      {(scored ? alignment.matchedKeywords.length > 0 || alignment.missingKeywords.length > 0 : alignment.missingKeywords?.length > 0) && (
         <div className="card">
           <h2>Job keywords</h2>
-          {alignment.matchedKeywords.length > 0 && (
+          {!scored && (
+            <p className="muted small">
+              The model couldn't grade this resume, so these come from comparing words in the posting with
+              words in your resume. They're a rougher guide than the model's list.
+            </p>
+          )}
+          {scored && alignment.matchedKeywords.length > 0 && (
             <>
               <h3>Shown in your resume</h3>
               <Chips items={alignment.matchedKeywords} kind="matched" />

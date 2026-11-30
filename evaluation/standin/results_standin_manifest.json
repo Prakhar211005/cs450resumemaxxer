@@ -1,0 +1,29 @@
+{
+  "ran_at": "2026-11-28T22:24:53+00:00",
+  "results": "results_standin.csv",
+  "provider": "standin",
+  "model": "stand-in (not the Claude API)",
+  "git_commit": "d686663",
+  "uncommitted_changes": true,
+  "cases": 20,
+  "prompts_sha": {
+    "system": "cc6028fa151f",
+    "bullet_rules": "544e77dc5d52",
+    "alignment_system": "3781b88f9488",
+    "llm_py": "7340a9516c27"
+  },
+  "vectorizer": {
+    "trained": false,
+    "sha": null
+  },
+  "llm_errors": 0,
+  "summary": {
+    "alignment_before": 70.9,
+    "alignment_after": 72.2,
+    "relevance_before": 0.06781821570897577,
+    "relevance_after": 0.06709168443014758,
+    "clarity_before": 0.6260714285714286,
+    "clarity_after": 0.7318571428571429,
+    "factual_accuracy": 1.0
+  }
+}
