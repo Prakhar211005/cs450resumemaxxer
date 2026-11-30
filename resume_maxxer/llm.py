@@ -22,12 +22,15 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import json
+import logging
 import os
 
 import anthropic
 from dotenv import load_dotenv
 
 from resume_maxxer.models import Entry
+
+log = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -230,20 +233,22 @@ def _complete(prompt: str, system: str = SYSTEM_PROMPT, schema: dict | None = No
         else:
             response = client.messages.create(**request)
     except anthropic.AuthenticationError as error:
-        raise LLMError("The API key was rejected. Check ANTHROPIC_API_KEY in .env.") from error
+        raise LLMError("The server's Anthropic API key was rejected. Whoever runs the app should check ANTHROPIC_API_KEY in .env.") from error
     except anthropic.RateLimitError as error:
-        raise LLMError("The LLM is rate limited right now. Wait a minute and retry.") from error
+        raise LLMError("The AI model is busy right now. Wait a minute and try again.") from error
     except anthropic.APIStatusError as error:
-        raise LLMError(f"The LLM request failed ({error.status_code}): {error.message}") from error
+        # The raw API message goes to the server log, not to the student (W5).
+        log.warning("Claude API error %s: %s", error.status_code, error.message)
+        raise LLMError(f"The AI model returned an error (code {error.status_code}). Try again in a minute.") from error
     except anthropic.APIConnectionError as error:
-        raise LLMError("Could not reach the LLM. Check your internet connection.") from error
+        raise LLMError("The server couldn't reach the AI model. Check the internet connection and try again.") from error
 
     if usage := getattr(response, "usage", None):
         _record_usage(getattr(usage, "input_tokens", 0) or 0, getattr(usage, "output_tokens", 0) or 0)
     if response.stop_reason == "refusal":
-        raise LLMError("The LLM declined this request.")
+        raise LLMError("The AI model declined to answer this request.")
     if response.stop_reason == "max_tokens":
-        raise LLMError("The LLM reply was cut off. Try a shorter input.")
+        raise LLMError("The AI model's reply was cut off. Try a shorter resume or job description.")
     return "".join(block.text for block in response.content if block.type == "text")
 
 
@@ -262,7 +267,7 @@ def _ask_for_bullets(prompt: str) -> list[str]:
     try:
         bullets = json.loads(reply)["bullets"]
     except (json.JSONDecodeError, KeyError, TypeError) as error:
-        raise LLMError("The LLM reply was not in the expected format.") from error
+        raise LLMError("The AI model's reply couldn't be read. Try again.") from error
     return [bullet.strip() for bullet in bullets if bullet.strip()]
 
 
@@ -317,7 +322,7 @@ def revise_bullets(
 def advise(resume_text: str, job_description: str = "") -> str:
     """Free-form writing advice on a draft resume, returned as markdown."""
     if not is_configured():
-        return "_LLM not configured yet, so no writing advice is available._"
+        return "_Writing advice needs an Anthropic API key on the server, so none is available for this evaluation._"
     prompt = (
         "Review the draft resume below and give the student feedback they "
         "can act on.\n\n"
@@ -374,7 +379,7 @@ def judge_claims(bullet: str, facts: list[str], context: str = "") -> list[str]:
     try:
         claims = json.loads(reply)["unsupported_claims"]
     except (json.JSONDecodeError, KeyError, TypeError) as error:
-        raise LLMError("The LLM reply was not in the expected format.") from error
+        raise LLMError("The AI model's reply couldn't be read. Try again.") from error
     return [claim.strip() for claim in claims if isinstance(claim, str) and claim.strip()]
 
 
@@ -396,7 +401,7 @@ def structure_resume(resume_text: str) -> dict:
     try:
         return json.loads(reply)
     except json.JSONDecodeError as error:
-        raise LLMError("The LLM reply was not in the expected format.") from error
+        raise LLMError("The AI model's reply couldn't be read. Try again.") from error
 
 
 # --- alignment grading ---------------------------------------------------

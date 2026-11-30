@@ -1,10 +1,46 @@
-import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { USING_MOCK, getStatus } from "../api/client.js";
+import ErrorBoundary from "./ErrorBoundary.jsx";
+
+/**
+ * After a page change, move keyboard focus to the new page's heading (W7), so
+ * Tab continues from the top of the new page instead of a link that's gone and
+ * screen readers announce where you are. Pages that load data show their
+ * heading a moment later, so wait briefly for it. The first load is left alone.
+ */
+function useFocusOnRouteChange(mainRef) {
+  const { pathname } = useLocation();
+  // Compare with the last path rather than a "first run" flag: React StrictMode
+  // runs effects twice in development, which would defeat a flag.
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    const main = mainRef.current;
+    if (!main) return;
+    const focusHeading = () => {
+      const heading = main.querySelector("h1");
+      if (!heading) return false;
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      return true;
+    };
+    if (focusHeading()) return;
+    const observer = new MutationObserver(() => focusHeading() && observer.disconnect());
+    observer.observe(main, { childList: true, subtree: true });
+    const timer = setTimeout(() => observer.disconnect(), 2000);
+    return () => { observer.disconnect(); clearTimeout(timer); };
+  }, [pathname, mainRef]);
+}
 
 export default function Layout() {
   const [status, setStatus] = useState(null);
   const [offline, setOffline] = useState(false);
+  const mainRef = useRef(null);
+  const { pathname } = useLocation();
+  useFocusOnRouteChange(mainRef);
 
   useEffect(() => {
     if (USING_MOCK) return;
@@ -21,18 +57,21 @@ export default function Layout() {
 
   return (
     <div className="app">
+      <a href="#main" className="skip-link">Skip to content</a>
       <header className="topbar">
         <NavLink to="/" className="brand">Resume Maxxer</NavLink>
-        <nav>
+        <nav aria-label="Main">
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/upload">Upload</NavLink>
           <NavLink to="/prompts">Saved jobs</NavLink>
           <NavLink to="/history">History</NavLink>
         </nav>
       </header>
-      {banner && <div className="mock-banner">{banner}</div>}
-      <main className="content">
-        <Outlet />
+      {banner && <div className="mock-banner" role="status">{banner}</div>}
+      <main className="content" id="main" ref={mainRef} tabIndex={-1}>
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );

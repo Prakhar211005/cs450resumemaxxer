@@ -87,11 +87,11 @@ export default function UploadPage() {
         {primary && (
           <div className="source-toggle" role="radiogroup" aria-label="Resume to evaluate">
             <label className={`source-option ${!usePrimary ? "selected" : ""}`}>
-              <input type="radio" checked={!usePrimary} onChange={() => setUsePrimary(false)} />
+              <input type="radio" name="resume-source" checked={!usePrimary} onChange={() => setUsePrimary(false)} />
               Upload a file
             </label>
             <label className={`source-option ${usePrimary ? "selected" : ""}`}>
-              <input type="radio" checked={usePrimary} onChange={() => setUsePrimary(true)} />
+              <input type="radio" name="resume-source" checked={usePrimary} onChange={() => setUsePrimary(true)} />
               Use my primary resume <span className="muted">({primary.fileName})</span>
             </label>
           </div>
@@ -107,7 +107,12 @@ export default function UploadPage() {
               onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files[0]); }}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
+              aria-label={file ? `Resume file: ${file.name}. Press Enter to choose a different file.` : "Choose your resume file"}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault(); // Space would otherwise scroll the page
+                inputRef.current?.click();
+              }}
             >
               {file ? (
                 <>

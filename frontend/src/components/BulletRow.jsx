@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { checkBullet, regenerateBullet } from "../api/client.js";
 import { ISSUE_HELP, describeFlags, effectiveBullet } from "../review/bulletReview.js";
 
@@ -16,7 +16,21 @@ export default function BulletRow({ bullet: b, entry, jobDescription, canRegener
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const editButton = useRef(null);
+  const returnFocus = useRef(false);
   const current = effectiveBullet(b);
+
+  // After Save or Cancel, put keyboard focus back on this bullet's Edit button (W7).
+  useEffect(() => {
+    if (!editing && returnFocus.current) {
+      returnFocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [editing]);
+  const stopEditing = () => {
+    returnFocus.current = true;
+    setEditing(false);
+  };
   const unchanged = b.revised && b.revised === b.original;
 
   const act = async (label, work) => {
@@ -45,7 +59,7 @@ export default function BulletRow({ bullet: b, entry, jobDescription, canRegener
       if (!text) throw new Error("A bullet can't be empty. Use your original instead if you want to drop the rewrite.");
       const checks = await checkBullet(text, entry);
       await onChange({ ...b, choice: "edited", edited: text, editedFlags: checks.flags, editedIssues: checks.issues });
-      setEditing(false);
+      stopEditing();
     });
 
   const regenerate = () =>
@@ -72,13 +86,18 @@ export default function BulletRow({ bullet: b, entry, jobDescription, canRegener
               rows={3}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && !busy) { e.preventDefault(); stopEditing(); }
+              }}
+              aria-describedby={`edit-help-${entry.title}-${b.original}`}
               autoFocus
             />
+            <span id={`edit-help-${entry.title}-${b.original}`} className="field-help">Esc cancels.</span>
             <div className="bullet-actions">
               <button type="button" className="button small primary" onClick={saveEdit} disabled={Boolean(busy)}>
                 {busy === "save" ? "Checking…" : "Save"}
               </button>
-              <button type="button" className="button small" onClick={() => setEditing(false)} disabled={Boolean(busy)}>Cancel</button>
+              <button type="button" className="button small" onClick={stopEditing} disabled={Boolean(busy)}>Cancel</button>
             </div>
           </div>
         ) : (
@@ -117,7 +136,7 @@ export default function BulletRow({ bullet: b, entry, jobDescription, canRegener
                   Use original
                 </button>
               )}
-              <button type="button" className="button small" onClick={startEdit} disabled={Boolean(busy)}>Edit</button>
+              <button type="button" ref={editButton} className="button small" onClick={startEdit} disabled={Boolean(busy)}>Edit</button>
               {b.original && (
                 <button
                   type="button"

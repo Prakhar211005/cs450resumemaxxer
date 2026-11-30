@@ -52,6 +52,17 @@ const go = (p) => page.goto(APP + p, { waitUntil: "networkidle" });
 const evaluateBtn = () => page.getByRole("button", { name: "Evaluate resume" });
 const jdBox = () => page.locator("textarea").first();
 async function pick(name) { await page.locator('input[type="file"]').setInputFiles(file(name)); }
+const focused = () => page.evaluate(() => {
+  const el = document.activeElement;
+  return { tag: el?.tagName, text: (el?.textContent || "").trim(), cls: el?.className || "", inDialog: Boolean(el?.closest('[role="dialog"]')), inMain: Boolean(el?.closest("main")) };
+});
+async function tabUntil(test, max = 15) {
+  for (let i = 0; i < max; i++) {
+    if (test(await focused())) return true;
+    await page.keyboard.press("Tab");
+  }
+  return test(await focused());
+}
 async function waitResults() { await page.waitForURL(/\/results\//, { timeout: 180000 }); await page.getByRole("heading", { name: /Evaluation results/ }).waitFor(); }
 
 // --- 1. Welcome ----------------------------------------------------------
@@ -77,6 +88,23 @@ await check("W6: a privacy notice must be acknowledged before the first evaluati
   expect(await page.locator("#evaluate-help").getByText(/note about where your resume goes/).isVisible(), "Evaluate help should mention the notice");
   await page.getByRole("button", { name: "Got it" }).click();
   expect(!(await page.getByText("Where your resume goes", { exact: true }).isVisible()), "notice should close");
+});
+await check("W7: Skip to content is the first Tab stop and moves focus into the page", async () => {
+  await go("/upload");
+  await page.keyboard.press("Tab");
+  expect((await focused()).text === "Skip to content", "first Tab stop isn't the skip link");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  expect((await focused()).inMain, "focus didn't move past the nav into the page");
+});
+await check("W7: the resume and job description can be filled with the keyboard alone", async () => {
+  expect(await tabUntil((f) => f.cls.includes("dropzone")), "Tab never reached the drop zone");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
+  await chooser.setFiles(file("resume.txt"));
+  await page.locator(".preview-text").getByText("Student Assistant").waitFor({ timeout: 5000 });
+  expect(await tabUntil((f) => f.tag === "TEXTAREA"), "Tab never reached the job description");
+  await page.keyboard.type("Intern wanted.");
+  expect(await page.locator("#evaluate-help").getByText(/more characters/).isVisible(), "missing-step hint not shown");
 });
 await check("Short job description keeps Evaluate disabled and shows the minimum", async () => {
   await pick("resume.txt");
@@ -122,6 +150,18 @@ await check("Expand opens the preview window and Escape closes it", async () => 
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
+});
+await check("W7: the preview window keeps Tab inside it and gives focus back to Expand", async () => {
+  await page.getByRole("button", { name: "Expand" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").waitFor();
+  for (const key of ["Tab", "Tab", "Shift+Tab", "Tab"]) {
+    await page.keyboard.press(key);
+    expect((await focused()).inDialog, `focus left the dialog after ${key}`);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  expect((await focused()).text === "Expand", "focus didn't return to Expand");
 });
 await check("Upload page says up front how long it takes", async () => {
   await page.getByLabel(/Save this as my primary resume/).check();
@@ -246,6 +286,17 @@ await check("The format menu offers Word and plain text, and closes on Escape", 
   await download.saveAs(saved);
   expect(fs.readFileSync(saved).subarray(0, 2).toString() === "PK", "not a .docx (zip) file");
 });
+await check("W7: the format menu works from the keyboard and closes when Tab leaves it", async () => {
+  const toggle = page.getByRole("button", { name: "More download formats" });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menu").waitFor();
+  expect((await focused()).text === "Word (.docx)", "first item not focused when the menu opens");
+  await page.keyboard.press("ArrowDown");
+  expect((await focused()).text === "Plain text (.txt)", "ArrowDown didn't move to the next format");
+  await page.keyboard.press("Tab");
+  await page.getByRole("menu").waitFor({ state: "detached", timeout: 2000 });
+});
 
 // --- W2 / W3: review each bullet ----------------------------------------
 const EDITED = "Organized 1,200 circulation records for the University Library";
@@ -270,6 +321,14 @@ await check("W2: editing a bullet re-checks it and flags a new number in plain w
   expect(await firstRow().getByText(/"1,200" isn't in what you wrote/).isVisible(), "plain-language fact warning missing");
   expect(await page.getByText(/\(with your changes\)/).isVisible(), "clarity should note your changes");
   expect(await page.getByText(/1 of \d+ changed · 1 still needs a fact check/).isVisible(), "review summary wrong");
+});
+await check("W7: Escape cancels a bullet edit and focus returns to Edit", async () => {
+  await firstRow().getByRole("button", { name: "Edit" }).click();
+  await firstRow().locator("textarea").fill("Something I don't want to keep");
+  await page.keyboard.press("Escape");
+  await firstRow().locator("textarea").waitFor({ state: "detached" });
+  expect(await firstRow().getByText(EDITED).isVisible(), "Escape should keep the saved edit");
+  expect((await focused()).text === "Edit", "focus didn't return to Edit");
 });
 await check("W2: the choice is saved in history and survives a reload", async () => {
   await page.reload({ waitUntil: "networkidle" });
@@ -432,6 +491,12 @@ await check("Use fills the Upload form", async () => {
   await page.waitForURL(/\/upload$/);
   expect((await jdBox().inputValue()).startsWith("Frontend intern"), "JD not filled");
 });
+await check("W7: after a page change, focus is on the new page's heading", async () => {
+  expect((await focused()).tag === "H1" && (await focused()).text === "Upload your resume", "focus isn't on the Upload heading");
+  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("heading", { name: "Submission history" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.tagName === "H1", null, { timeout: 3000 });
+});
 
 // --- 7. Edge pages ------------------------------------------------------
 await check("Unknown submission id shows Not found", async () => {
@@ -457,8 +522,19 @@ await check("No sideways scrolling at phone width on any page", async () => {
   await go("/history");
   await page.screenshot({ path: path.join(SHOTS, "08-history-phone.png"), fullPage: true });
   expect(bad.length === 0, `overflow on ${bad.join(", ")}`);
+  // W7 / W1 #7: the brand and each nav link stay on one line, and buttons are big enough to tap.
+  const header = await page.evaluate(() => ({
+    brand: document.querySelector(".brand").getBoundingClientRect().height,
+    links: [...document.querySelectorAll(".topbar nav a")].map((a) => a.getBoundingClientRect().height),
+  }));
+  expect(header.brand < 32, `brand wraps (${header.brand}px tall)`);
+  expect(header.links.every((h) => h < 40), `a nav link wraps (${header.links.join(", ")}px)`);
   expect(await page.locator('td[data-label="Clarity"]').first().isVisible(), "history clarity hidden on phone");
   expect(await page.getByRole("button", { name: "Delete" }).first().isVisible(), "history actions hidden on phone");
+  await go(`/results/${lastId}`);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("main .button")].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 40).map((b) => b.textContent.trim()));
+  expect(small.length === 0, `buttons under 40px tall: ${small.join(", ")}`);
 });
 await check("Dark mode renders", async () => {
   await page.setViewportSize({ width: 1280, height: 900 });

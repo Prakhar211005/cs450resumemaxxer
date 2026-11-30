@@ -270,7 +270,8 @@ table.history { width: 100%; border-collapse: collapse; }
   .history td { border: 0; padding: 0.2rem 0; white-space: normal; }
   .history td:first-child { font-weight: 600; padding-bottom: 0.4rem; }
   .history td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 0.85rem; }
-  .history .row-actions { justify-content: flex-start; flex-wrap: wrap; padding-top: 0.6rem; }
+  /* td's display:block above would otherwise undo the flex layout, so the buttons touched. */
+  .history td.row-actions { display: flex; gap: 0.5rem; justify-content: flex-start; flex-wrap: wrap; padding-top: 0.6rem; }
 }
 .markdown li blockquote { margin: 0.35rem 0 0; }
 
@@ -336,3 +337,37 @@ textarea[aria-invalid="true"], textarea[aria-invalid="true"]:focus {
 .privacy-notice .button { margin-top: 0.4rem; }
 .clear-data { margin-top: 1.5rem; }
 .clear-data .button { margin-top: 0.4rem; }
+
+/* --- W7: keyboard and phone --- */
+/* Skip link: hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute; left: 0.5rem; top: -3rem; z-index: 20;
+  padding: 0.5rem 0.9rem; background: var(--accent); color: var(--accent-text);
+  font-weight: 600; text-decoration: none;
+}
+.skip-link:focus { top: 0.5rem; }
+/* One visible focus ring for everything a keyboard can reach. */
+a:focus-visible, .dropzone:focus-visible, .source-option:has(input:focus-visible),
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.topbar nav a:focus-visible, .brand:focus-visible { outline-offset: 4px; }
+/* Headings get focus after a page change; they don't need a ring for that. */
+h1[tabindex="-1"]:focus, main:focus { outline: none; }
+.topbar nav a { white-space: nowrap; }
+.brand { white-space: nowrap; }
+
+@media (max-width: 640px) {
+  /* W1 #7: the brand no longer wraps beside four links; the nav gets its own row. */
+  .topbar { flex-wrap: wrap; gap: 0.35rem 1rem; padding: 0.6rem 1rem; }
+  .topbar nav { width: 100%; justify-content: space-between; gap: 0.5rem; }
+  .topbar nav a { padding: 0.35rem 0; }
+  .content { padding-top: 1.25rem; }
+  /* Comfortable tap targets (about 44px) for every button on a phone. */
+  .button { min-height: 44px; }
+  .button.small { min-height: 40px; padding-inline: 0.85rem; }
+  .split-toggle { min-width: 44px; justify-content: center; }
+  .results-actions > * { flex: 1 1 auto; }
+  .results-actions .split-button { width: 100%; }
+  .results-actions .split-main { flex: 1; }
+}

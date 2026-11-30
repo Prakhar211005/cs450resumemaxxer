@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MIN_JOB_DESCRIPTION_CHARS, jobDescriptionProblem } from "../api/client.js";
 import { useUpload } from "../context/UploadContext.jsx";
 import { MAX_PROMPTS, deletePrompt, listPrompts, savePrompt, updatePrompt } from "../prompts/promptStore.js";
+import { EXAMPLE_JOBS } from "../prompts/examples.js";
 
 function timeAgo(iso) {
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -135,6 +136,17 @@ export default function PromptsPage() {
         <div className="card center">
           <p>No saved job descriptions yet.</p>
           <p className="muted">They're saved automatically when you evaluate a resume, or you can add one now.</p>
+          <div className="actions">
+            <button
+              className="button"
+              onClick={() => run(async () => {
+                // Saved in reverse so the demo posting ends up first in the list.
+                for (const job of [...EXAMPLE_JOBS].reverse()) await savePrompt(job.text, { title: job.title });
+              }, `Added ${EXAMPLE_JOBS.length} example job descriptions.`)}
+            >
+              Add example job descriptions
+            </button>
+          </div>
         </div>
       ) : shown.length === 0 ? (
         <p className="muted">No saved job descriptions match "{query}".</p>

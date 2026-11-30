@@ -336,3 +336,29 @@ def test_empty_cors_setting_falls_back_to_the_default(monkeypatch):
     finally:
         monkeypatch.delenv("RESUME_MAXXER_CORS")
         importlib.reload(api)
+
+
+def test_claude_api_errors_reach_the_student_in_plain_words(monkeypatch):
+    """W5: the raw API error goes to the server log; the student sees a plain sentence."""
+    import anthropic
+    import httpx
+
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx.Response(500, request=request)
+    raw = '{"type":"error","error":{"type":"api_error","message":"Internal server error"}}'
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.messages = self
+            self.beta = self
+
+        def create(self, **kwargs):
+            raise anthropic.InternalServerError(raw, response=response, body=None)
+
+    monkeypatch.delenv("RESUME_MAXXER_LLM", raising=False)
+    monkeypatch.setattr(anthropic, "Anthropic", FakeClient)
+    with pytest.raises(llm.LLMError) as info:
+        llm._complete("hello")
+    message = str(info.value)
+    assert message == "The AI model returned an error (code 500). Try again in a minute."
+    assert "{" not in message and "LLM" not in message

@@ -51,8 +51,13 @@ export default function DownloadMenu({ submission, onError }) {
     if (e.key === "ArrowUp") { e.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); }
   };
 
+  // Tabbing out of the menu closes it, like clicking elsewhere (W7).
+  const onBlur = (e) => {
+    if (open && !wrapRef.current?.contains(e.relatedTarget)) setOpen(false);
+  };
+
   return (
-    <div className="split-button" ref={wrapRef}>
+    <div className="split-button" ref={wrapRef} onBlur={onBlur}>
       <button type="button" className="button primary split-main" onClick={() => download("pdf")} disabled={Boolean(busy)}>
         {busy === "pdf" ? "Preparing…" : "Download PDF"}
       </button>
