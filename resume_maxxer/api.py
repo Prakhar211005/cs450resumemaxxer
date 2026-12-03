@@ -235,3 +235,71 @@ def regenerate_bullet(request: RegenerateRequest) -> dict:
         raise HTTPException(502, str(error)) from error
     revised = rewritten[0] if rewritten else request.original
     return {"revised": revised, **check_bullet(revised, request.facts, request.context)}
+
+
+# --- create a resume from scratch (W8) ------------------------------------
+
+MAX_CREATE_ENTRIES = 6  # experiences or projects, each one model call
+
+
+class DraftRequest(BaseModel):
+    resume: dict  # a Resume whose entries have `facts` and no `bullets` yet
+    job_description: str = ""  # optional: bullets lean toward this posting
+
+
+def _draft_problems(resume: Resume) -> list[str]:
+    problems = []
+    if not resume.contact.name.strip():
+        problems.append("Enter your full name.")
+    entries = resume.experience + resume.projects
+    if not any(entry.facts for entry in entries):
+        problems.append("Describe at least one experience or project.")
+    if any(entry.facts and not entry.title.strip() for entry in entries):
+        problems.append("Give every experience and project you describe a role or name.")
+    if len(resume.experience) > MAX_CREATE_ENTRIES or len(resume.projects) > MAX_CREATE_ENTRIES:
+        problems.append(f"Add at most {MAX_CREATE_ENTRIES} experiences and {MAX_CREATE_ENTRIES} projects.")
+    return problems
+
+
+@app.post("/api/draft")
+def draft_resume(request: DraftRequest) -> dict:
+    """Build a new resume from questionnaire answers.
+
+    Each experience and project's facts (the student's own words) become
+    polished bullets through llm.draft_bullets, one model call per entry, and
+    each bullet gets the same fact-guard and clarity checks as the Results page.
+    Without a key, or if a call fails, the bullets are the facts as written.
+    """
+    try:
+        resume = Resume.from_dict(request.resume)
+    except (TypeError, AttributeError) as error:
+        raise HTTPException(400, "Those answers are not in the expected format.") from error
+    problems = _draft_problems(resume)
+    if problems:
+        raise HTTPException(400, " ".join(problems))
+
+    warnings: list[str] = []
+    if not llm.is_configured():
+        warnings.append(
+            "No Anthropic API key is set, so your bullets are your facts as you wrote them. "
+            "You can still edit them and download the resume."
+        )
+    entries = []
+    for section, items in (("Experience", resume.experience), ("Projects", resume.projects)):
+        for entry in items:
+            entry.facts = [fact.strip() for fact in entry.facts if fact.strip()]
+            try:
+                entry.bullets = llm.draft_bullets(entry, request.job_description) or list(entry.facts)
+            except llm.LLMError as error:
+                entry.bullets = list(entry.facts)
+                if str(error) not in warnings:
+                    warnings.append(f"{error} Your facts were kept as written for that entry.")
+            context = f"{entry.title} {entry.organization}"
+            entries.append(
+                {
+                    "section": section,
+                    "title": entry.title,
+                    "bullets": [{"text": bullet, **check_bullet(bullet, entry.facts, context)} for bullet in entry.bullets],
+                }
+            )
+    return {"resume": resume.to_dict(), "entries": entries, "warnings": warnings}

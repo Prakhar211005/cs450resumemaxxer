@@ -6,7 +6,7 @@ The project is split into six areas, one per team member, with the stories for e
 
 ## Where the project stands (Nov 29, 2026)
 
-The app runs locally end to end: a React frontend backed by a FastAPI server. The original Streamlit app was retired on Nov 28. 82 backend tests and a 57-check browser walkthrough pass without an API key (re-run Nov 29).
+The app runs locally end to end: a React frontend backed by a FastAPI server. The original Streamlit app was retired on Nov 28. 85 backend tests and a 62-check browser walkthrough pass without an API key (re-run Nov 29).
 
 - **Done:** 20 synthetic resumes for the test plan (E1). React app with upload preview, results, history, primary resume, and saved job descriptions (B1 to B7). Model-graded job alignment, 0-100 or -1 when it can't grade (B3). CI builds the frontend (B9). A 57-check browser walkthrough, `npm run e2e`, passes without a key (B8, full real-key run still open). **First real-API runs on Nov 28:** the smoke test (L1) and a full evaluation (E2, `evaluation/e2/`): clarity 0.63 to 0.78, alignment 72.5 to 74.9.
 - **Still open:** about a quarter of rewritten bullets **add unstated claims in plain words** that the rule-based fact guard can't see (L2, L4, E4). Job matching is still **untrained** (no postings in `data/`). The clarity score, fact guard, alignment score, and score bands have **not been checked against human judgment** (E3, E4, E9).
@@ -143,7 +143,7 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | W5 | 3 | As a presenter, the demo runs smoothly. | A scripted demo path with prepared resume files and saved job descriptions, loading states for every wait, and no raw error traces anywhere. | Done (Nov 29). Demo script, prepared .txt/.docx/.pdf resumes, example job descriptions, no raw errors anywhere, and `npm run demo:check` to rehearse (9/9 in stand-in mode). Rehearse once with the real key. |
 | W6 | 3 | As a student, I know where my resume goes and what's kept. | A notice before the first evaluation says the text goes to the LLM provider and that history stays on this device. The History page has a "Clear all my data" button. | Done (Nov 28). Notice acknowledged before the first evaluation; Clear all my data removes every `resume-maxxer.*` key. Both in the e2e walkthrough. |
 | W7 | 3 | As a student on a phone or using a keyboard, the app still works. | Every page is checked at phone width and with keyboard only. The preview window and confirm dialogs work with Escape and Tab. | Done (Nov 29). Skip link; focus moves to each new page's heading; the preview window traps Tab and returns focus; the download menu and bullet edits work by keyboard (Escape cancels); confirm dialogs are the browser's own. At 390 px the header fits and buttons are at least 40 px tall. Six new e2e checks (57 in all). |
-| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets`. Until then the app only improves existing drafts. | To do |
+| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets`. Until then the app only improves existing drafts. | Done (Dec 1, Dominic). Create page: a questionnaire (contact, education, experience, projects, skills, optional job), `POST /api/draft` (one model call per entry, facts kept as written without a key), a review where each bullet can be edited or removed with the fact and clarity checks, and Download PDF (Word and text behind the arrow). Answers and the draft survive a reload. Five e2e checks and three backend tests; checked once with the real key. |
 
 ## Evaluation and integration
 
@@ -200,7 +200,7 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | Not enough job postings, or terms forbid using them | Untrained scoring still works, and TF-IDF is now secondary. Report it as a limitation rather than scraping against terms. |
 | A very large upload exhausts server memory | T8 adds parse limits. For the demo, run the server on a machine with spare RAM. |
 | A student clears their browser and loses history | History on the device is a deliberate privacy choice. W6 says so on screen. |
-| Retiring Streamlit dropped resume creation, which the tagline promises | Decide this week: give W8 an owner, or present creation as future work and say so on the slides. |
+| Retiring Streamlit dropped resume creation, which the tagline promises | Resolved Dec 1: W8 rebuilt creation in React (the Create page). |
 | The before/after difference is small | Report it honestly. The human ratings (E3, E4, E9) say more than the automatic scores. |
 | Short week 2 | Feature freeze on Nov 29 holds even if a story slips. Unfinished stories move to stretch. |
 

@@ -207,12 +207,26 @@ export async function downloadResume(submission, format = "pdf") {
     return;
   }
   if (!submission.revisedResume) throw new Error("This submission has no rewritten resume to download.");
+  await exportResume(finalResume(submission), format); // uses the student's per-bullet choices
+}
+
+/**
+ * Download any resume object (the Resume shape in models.py) as a file.
+ * Used for evaluated resumes above and for resumes built on the Create page (W8).
+ * @param {object} resume
+ * @param {"pdf"|"docx"|"txt"} format
+ */
+export async function exportResume(resume, format = "pdf") {
+  if (USING_MOCK) {
+    alert("Downloads need the backend. Start it with: uvicorn resume_maxxer.api:app --port 8000");
+    return;
+  }
   let response;
   try {
     response = await fetch(`${API_BASE_URL}/api/export/${format}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resume: finalResume(submission) }), // uses the student's per-bullet choices
+      body: JSON.stringify({ resume }),
     });
   } catch (error) {
     throw new Error(OFFLINE_MESSAGE, { cause: error });
@@ -247,6 +261,33 @@ export async function regenerateBullet(original, entry, jobDescription, avoid = 
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ original, facts: entry.facts ?? [], context: entry.context ?? "", job_description: jobDescription, avoid }),
+  });
+}
+
+/**
+ * Build a new resume from questionnaire answers (W8). One model call per
+ * experience or project; without a key the bullets are the facts as written.
+ * @param {object} answers  a Resume whose entries have `facts`
+ * @param {string} jobDescription  optional
+ * @returns {Promise<{ resume: object, entries: { section: string, title: string,
+ *   bullets: { text: string, flags: string[], issues: string[] }[] }[], warnings: string[] }>}
+ */
+export async function draftResume(answers, jobDescription = "") {
+  if (USING_MOCK) {
+    const resume = structuredClone(answers);
+    const entries = [];
+    for (const [section, items] of [["Experience", resume.experience], ["Projects", resume.projects]]) {
+      for (const entry of items) {
+        entry.bullets = [...entry.facts];
+        entries.push({ section, title: entry.title, bullets: entry.facts.map((text) => ({ text, flags: [], issues: [] })) });
+      }
+    }
+    return { resume, entries, warnings: ["Demo mode: bullets are your facts as written."] };
+  }
+  return request("/api/draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resume: answers, job_description: jobDescription }),
   });
 }
 

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { EXPORT_FORMATS, downloadResume } from "../api/client.js";
+import { EXPORT_FORMATS, downloadResume, exportResume } from "../api/client.js";
 
 /**
  * "Download PDF" as the main action, with an arrow that opens the other formats.
- * @param {{ submission: object, onError: (message: string) => void }} props
+ * Pass `submission` (an evaluation from history) or `resume` (a resume built on the Create page).
+ * @param {{ submission?: object, resume?: object, onError: (message: string) => void }} props
  */
-export default function DownloadMenu({ submission, onError }) {
+export default function DownloadMenu({ submission, resume, onError }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const wrapRef = useRef(null);
@@ -34,7 +35,7 @@ export default function DownloadMenu({ submission, onError }) {
     setBusy(format);
     onError("");
     try {
-      await downloadResume(submission, format);
+      await (resume ? exportResume(resume, format) : downloadResume(submission, format));
     } catch (err) {
       onError(err.message);
     } finally {

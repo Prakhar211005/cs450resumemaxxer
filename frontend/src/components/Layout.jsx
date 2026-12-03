@@ -63,6 +63,7 @@ export default function Layout() {
         <nav aria-label="Main">
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/upload">Upload</NavLink>
+          <NavLink to="/create">Create</NavLink>
           <NavLink to="/prompts">Saved jobs</NavLink>
           <NavLink to="/history">History</NavLink>
         </nav>

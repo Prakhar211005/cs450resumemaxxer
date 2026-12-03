@@ -59,7 +59,7 @@ def make_docx(path: Path) -> None:
 
 def make_pdf(path: Path) -> None:
     lines = _lines()
-    pdf = FPDF(format="Letter")
+    pdf = FPDF(unit="pt", format="Letter")  # sizes below are in points
     pdf.set_margins(54, 54, 54)
     pdf.add_page()
     name, contact, *rest = lines
