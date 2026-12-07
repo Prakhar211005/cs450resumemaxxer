@@ -2,7 +2,7 @@
 
 Owner: Prakhar Sahu (LLM and truthfulness). Written Dec 6, 2026.
 
-**Status: fix written, not yet measured with the real model.** The prompt change below is in `resume_maxxer/llm.py` (`BULLET_RULES`). Whether it works is decided by a real-key run: `measure_factcheck --judge` (L4) and a repeat of E2 (about $0.80). Until then, do not report the added-claims rate as fixed.
+**Status: measured once with the real model on Dec 6 (E2b: one run, `claude-opus-5-5`, 77 calls).** The five logged invented details are gone, and a first read finds no clear invented claim in the 111 new bullets (3 borderline). That read was done by Claude Code, not a person, and it is one run, so a teammate still has to confirm it. The cost is that rewrites now change much less (see the trade-off below). The prompt change is in `resume_maxxer/llm.py` (`BULLET_RULES`).
 
 ## What was wrong
 
@@ -39,8 +39,49 @@ The old last rule said: "When a target job is given, lead with what is most rele
 
 Stand-in replies are keyed by a hash of the prompt, so the new `BULLET_RULES` changed the key of all 39 recorded bullet replies (37 drafts for the 20 cases, 2 for the demo resume). They were re-keyed in `evaluation/standin/replies.json` and the two files under `evaluation/standin/authoring/`. The reply text is unchanged. Re-running `python -m evaluation.run_eval` in stand-in mode gives the same metrics as the saved `results_standin.csv`. These replies were written by Claude Code under the old prompt, so they say nothing about the new prompt; they only keep the stand-in pipeline and the demo rehearsal working.
 
+## Result of the Dec 6 re-run (E2b)
+
+Run by Prakhar on `develop`/`main` (commit 8b5c802) with the new `BULLET_RULES`: `python -m evaluation.run_eval --out evaluation/e2b/results_e2b.csv`. Files: `evaluation/e2b/`. 77 calls, 72,691 input and 28,977 output tokens (about $0.87, scaled from E2's $0.79; the price variables were not set, so the run did not print a cost). No call failed.
+
+| | E2 (Nov 28, old prompt) | E2b (Dec 6, new prompt) |
+| --- | --- | --- |
+| Bullets rewritten | 112 (the E2 README says 113; the saved file has 112) | 111 |
+| Bullets that add a clear invented claim | about a quarter (first read, README) | 0 in a first read |
+| Borderline bullets (see below) | not counted | 3 |
+| Bullets within 80% similarity of an original fact | 17 (15%) | 87 (78%) |
+| The five logged examples | present | all gone |
+
+The five logged examples now read: "Explained rules clearly to children", "Trained two new employees", "Summarized missing responses for the research lead", "Asked staff about recurring problems", "Presented two recommendations".
+
+**Borderline bullets** (small additions, probably acceptable, a rater should decide):
+
+| Case | Fact | Bullet | Why borderline |
+| --- | --- | --- | --- |
+| example_01 | we used git for the code | "Used Git for version control of the team's code" | "version control" names what Git is for |
+| example_11 | designed tables for books and borrowers | "Designed relational tables for books and borrowers in a library database" | "relational" is not stated; the SQL joins imply it |
+| example_15 | explained rules clearly | "Explained rules clearly to children" | The audience is implied by the job, not stated |
+
+**Model judge (L4)** on the labeled set of 40 bullets: caught 20 of 20 planted claims (all three kinds, including plain-word claims) with no false alarms. The planted claims were written for the test, so this says less than it seems. The judge has not been run on the 111 new bullets.
+
+## The trade-off
+
+The stricter prompt makes the model copy more and change less, and the scores moved with it:
+
+| Metric | E2 change | E2b change |
+| --- | --- | --- |
+| Clarity | +0.152 (0.626 to 0.778) | +0.043 (0.626 to 0.669) |
+| Alignment (model grade) | +2.4 | -1.35 (73.30 to 71.95) |
+
+Per case in E2b, clarity went up in 13 of 20, was the same in 6 and went down in 1. Alignment went up in 5, stayed the same in 5 and went down in 10.
+
+Do not read the alignment drop as proof that the rewrites got worse. The grader is noisy: the "before" resumes are identical in both runs, yet their mean grade moved from 72.45 to 73.30. In `example_14` the rewritten bullets are word for word the original facts, so the text graded is identical, and the grade still went from 66 to 64. That is run-to-run noise of a point or two per case, which the L7 stability check measures. The 10-point drops in `example_10` and `example_20` are larger than that and deserve a look.
+
+For the report: the fix trades some polish for truthfulness. The project's promise is "nothing you didn't say", so keeping the strict prompt is the consistent choice, but say plainly that clarity gains are smaller (+0.04 instead of +0.15) and the alignment gain disappeared.
+
 ## What is left for L2 to be done
 
-1. Someone reads the 113 E2 bullets and the drafts and adds every invented detail to the table above (the story asks for a human read).
-2. With a key: `python -m evaluation.measure_factcheck --judge` (L4), then `python -m evaluation.run_eval` again, then a read of the new rewrites. Compare the share of bullets that add a claim with the roughly one in four from E2.
-3. If claims still appear, tighten the rules again and log what changed here.
+1. A teammate reads the 111 new bullets in `evaluation/e2b/results_e2b_resumes.json` against their facts, decides the 3 borderline rows, and adds anything missed. The story asks for a hand read.
+2. Repeat the run once more (E6) after the last prompt change, to check the near-zero rate holds. One run is a sample, not a guarantee.
+3. Optional, about $0.40 in calls: run the model judge over the 111 new bullets (`factcheck.unsupported_claims(..., judge=True)`) and compare it with the hand read.
+4. Decide with the team whether to keep the strict prompt given the smaller clarity gain.
+5. GitHub issues for the invented details, if the team wants them: the five in the table above are the ones that existed before the fix.
