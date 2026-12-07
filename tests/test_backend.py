@@ -73,7 +73,7 @@ def test_alignment_is_minus_one_without_key(no_llm):
 def test_alignment_is_minus_one_for_short_job_description(fake_llm):
     result = llm.score_alignment(RESUME_TEXT, "Intern wanted.")
     assert result["score"] == llm.UNSCORABLE
-    assert "50 characters" in result["summary"]
+    assert "100 characters" in result["summary"]
 
 
 @pytest.mark.parametrize(
@@ -124,7 +124,7 @@ def test_evaluate_flags_invented_numbers(fake_llm):
 
 
 def test_evaluate_rejects_short_job_description(no_llm):
-    with pytest.raises(ValueError, match="50 characters"):
+    with pytest.raises(ValueError, match="100 characters"):
         evaluate(RESUME_TEXT, "too short")
 
 
@@ -193,7 +193,7 @@ def test_api_builds_docx_from_revised_resume(client):
 
 def test_api_status_never_returns_the_key(client):
     body = client.get("/api/status").json()
-    assert body["minJobDescriptionChars"] == 50
+    assert body["minJobDescriptionChars"] == 100
     assert not any("key" in field.lower() for field in body)
 
 
