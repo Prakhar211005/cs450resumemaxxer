@@ -40,7 +40,8 @@ Jason worked on open stories in every area on one branch, ahead of owners being 
 | L4 | `llm.judge_claims` and `unsupported_claims(..., judge=True)`; on in the app only with `RESUME_MAXXER_JUDGE=1`. Measure with `measure_factcheck --judge` once there is a key. **Not measured.** |
 | L6 | Every evaluation reports `usage` (calls, input and output tokens). A dollar estimate appears when `RESUME_MAXXER_PRICE_INPUT` and `_OUTPUT` are set. Needs a real run for numbers. |
 | L7 | `python -m evaluation.alignment_checks stability` (10 cases x 3 runs, plus three junk inputs that should get -1). Needs a key. |
-| L2, L5 | Need people reading model output. Not started. |
+| L2 | Fix written Dec 6 (Prakhar): `BULLET_RULES` no longer lets the posting supply facts and bans added purpose clauses and stronger verbs. **Not measured with the real model yet.** Log of invented details and what is left: `docs/L2_PROMPT_LOG.md`. |
+| L5 | Needs people reading model output. Not started. |
 | M3 | Done on synthetic data. `python -m evaluation.calibrate_bands`; `BANDS` are now 0.021 / 0.07 (Youden J 0.82). The old 0.15 / 0.30 labeled every synthetic resume Weak. Re-run after M2. |
 | M4 | Done. C++, C#, F#, .NET, ASP.NET, Node.js, Vue.js and Next.js are kept as tokens and shown with their usual spelling; seven synonyms added. With tests. |
 | M5 | Done. When alignment is -1, missing keywords come from wording overlap (ranked with trained IDF weights when a vectorizer exists, with posting boilerplate filtered out), and the Results page says where they came from. |
@@ -76,7 +77,7 @@ The week 1 checkpoint slipped: there has been no run with the real key yet. L1 a
 
 | Area | Stories | Owner | Main files |
 | --- | --- | --- | --- |
-| LLM and truthfulness | L1 to L7 | _unassigned_ | `llm.py`, `factcheck.py` |
+| LLM and truthfulness | L1 to L7 | Prakhar Sahu | `llm.py`, `factcheck.py` |
 | Job matching and training data | M1 to M7 | _unassigned_ | `similarity.py`, `train.py`, `data/` |
 | Draft parsing and DOCX template | T1 to T8 | _unassigned_ | `parser.py`, `docx_export.py` |
 | Web experience | W1 to W8 | Dominic Vicente | `frontend/src/pages/`, `frontend/src/components/` |

@@ -136,6 +136,19 @@ def test_draft_bullets_sends_facts_and_parses_reply(fake_llm):
     assert "made a planner" in prompts[0] and "Python intern" in prompts[0]
 
 
+def test_bullet_prompts_forbid_added_purpose_and_job_facts(fake_llm):
+    """L2: the E2 run showed rewrites adding 'to support X' clauses copied from
+    the posting. Both bullet prompts must carry the rules that forbid that."""
+    prompts, _ = fake_llm
+    llm.draft_bullets(Entry(title="Tutor", facts=["taught python"]), "Python intern")
+    llm.revise_bullets(["taught python"], "Python intern")
+    assert len(prompts) == 2
+    for prompt in prompts:
+        assert "Do not add a purpose, reason, result," in prompt
+        assert '"asked" must not become "interviewed"' in prompt
+        assert "It is never a source of facts" in prompt
+
+
 def test_malformed_llm_reply_raises_llm_error(fake_llm):
     _, replies = fake_llm
     replies["text"] = "not json"
