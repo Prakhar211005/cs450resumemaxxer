@@ -10,7 +10,7 @@ from evaluation import run_eval
 from resume_maxxer import api, llm
 from resume_maxxer.evaluate import evaluate
 
-JOB = "Data analyst intern. Write SQL queries, build Tableau dashboards, and present findings."
+JOB = "Data analyst intern. Write SQL queries, build Tableau dashboards, and present findings to managers every week."
 RESUME_TEXT = """Sam Rivera
 sam@example.edu
 
