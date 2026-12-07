@@ -53,8 +53,19 @@ Rules:
 - Keep every number, tool, and name exactly as given. Do not add metrics,
   tools, or outcomes that are not in the input. If a fact is vague, keep the
   bullet modest instead of embellishing it.
-- When a target job is given, lead with what is most relevant to it and use
-  its wording only where the input supports it."""
+- Say only what the input says. Do not add a purpose, reason, result,
+  audience, or scope that the input does not state: no trailing clauses such
+  as "to support ...", "to improve ...", "ensuring ...", "making sure ...",
+  or "resulting in ...", and no extra detail about what was done "on" or
+  "for" something. A stronger verb that means the same thing is fine; a verb
+  that claims more is not ("asked" must not become "interviewed", "helped"
+  must not become "led").
+- A target job decides which bullets come first and which of the input's own
+  words to prefer. It is never a source of facts: do not copy its
+  responsibilities, goals, or phrases into a bullet unless the input already
+  says the same thing.
+- If a bullet cannot be made clearer without adding something the input does
+  not say, keep it as close to the input as it is."""
 
 _BULLETS_SCHEMA = {
     "type": "object",

@@ -1,185 +1,185 @@
 {
-  "8d9ea54b13572130": {
+  "1ba4ba27af5b9754": {
     "reply": "{\"bullets\": [\"Tutored about 10 students a week on introductory programming homework\", \"Wrote Python practice problems for tutoring sessions\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Tutor</title>\n<organization>Campus Learning Center</or"
   },
-  "6c219611ba0475b8": {
+  "b05c87ee6170d10c": {
     "reply": "{\"bullets\": [\"Built a class-schedule planning website with 3 teammates\", \"Developed the site with Flask backed by a SQLite database\", \"Managed the team's code in Git\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Course Planner</title>\n<organization>Databases class p"
   },
-  "4ffd232c2682eca3": {
+  "582aac16f8c8bc80": {
     "reply": "{\"bullets\": [\"Analyzed library data with Excel filters and pivot tables\", \"Organized circulation records for the University Library\", \"Answered research and service questions from students\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Student Assistant</title>\n<organization>University Lib"
   },
-  "966f3ddb6faeaa33": {
+  "0ef2d2abe00842da": {
     "reply": "{\"bullets\": [\"Cleaned a small CSV dataset to prepare it for analysis\", \"Visualized book trends with charts built in Tableau\", \"Presented findings from the analysis to the class\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Book Trends Report</title>\n<organization>Analytics cla"
   },
-  "6895bf2a23a5dd50": {
+  "44898bad933e6a01": {
     "reply": "{\"bullets\": [\"Built the site's pages with React\", \"Added keyboard navigation to make the site more accessible\", \"Styled components with CSS\", \"Managed the project's code in GitHub\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Campus Events Site</title>\n<organization>Independent p"
   },
-  "ed007797b362a4d0": {
+  "515b248d4af97439": {
     "reply": "{\"bullets\": [\"Escalated suspicious emails to supervisors for investigation\", \"Documented student support requests in support tickets\", \"Reset student passwords for campus accounts\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Help Desk Assistant</title>\n<organization>Metro State "
   },
-  "810a85976ad3ce44": {
+  "ff2ae00367759fbf": {
     "reply": "{\"bullets\": [\"Configured a small virtual network for security practice\", \"Reviewed sample firewall logs\", \"Wrote notes on common phishing signs\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Home Lab</title>\n<organization>Security club</organiza"
   },
-  "7db00cb9409d7238": {
+  "da3ddac8aa9698ce": {
     "reply": "{\"bullets\": [\"Graded object-oriented programming assignments\", \"Led weekly Java review sessions\", \"Explained debugging strategies to students\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Teaching Assistant</title>\n<organization>Riverside Uni"
   },
-  "61ad272e79a006ff": {
+  "80a1e4f4f6bc509f": {
     "reply": "{\"bullets\": [\"Created a Java desktop application for tracking study tasks\", \"Wrote tests for the application's task filters\", \"Saved tasks in a local database\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Study Tracker</title>\n<organization>Personal project</"
   },
-  "d22ffbc1d8a94a89": {
+  "859cbd074e41ce8e": {
     "reply": "{\"bullets\": [\"Interviewed volunteers about problems with the signup process\", \"Sketched a simpler signup flow based on the interviews\", \"Shared feedback with the website team\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Design Volunteer</title>\n<organization>Community Food "
   },
-  "cd754cd4bb9eb332": {
+  "e0ae1037ae6fb48c": {
     "reply": "{\"bullets\": [\"Created wireframes for a transit app in Figma\", \"Tested two navigation ideas with classmates\", \"Revised the prototype based on classmate feedback\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Transit App Prototype</title>\n<organization>Design stu"
   },
-  "fc6d231c1414ac29": {
+  "db3830dad5f097ef": {
     "reply": "{\"bullets\": [\"Wrote shell scripts to check lab machines\", \"Prepared Linux workstations for lab use\", \"Reported hardware and software problems\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Lab Assistant</title>\n<organization>Engineering Depart"
   },
-  "a2b5db799c619831": {
+  "df593d3447546807": {
     "reply": "{\"bullets\": [\"Ran a small Flask app in Docker\", \"Tested the app on a local Linux machine\", \"Wrote a README documenting the setup steps\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Container Practice</title>\n<organization>Personal lab<"
   },
-  "d6836f51224c938e": {
+  "66379ab5d4523ea7": {
     "reply": "{\"bullets\": [\"Updated a shared process document for the recreation center\", \"Asked staff about recurring problems\", \"Tracked equipment requests\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Operations Assistant</title>\n<organization>Student Rec"
   },
-  "a7112d5c5ce9f559": {
+  "6f1044533b616666": {
     "reply": "{\"bullets\": [\"Combined two spreadsheets into one inventory dataset\", \"Created a basic Power BI dashboard\", \"Presented recommendations to four classmates\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Inventory Dashboard</title>\n<organization>MIS course</"
   },
-  "33ccf94a4c240df3": {
+  "fad1a91773104734": {
     "reply": "{\"bullets\": [\"Helped students debug Android Studio projects\", \"Tutored students in introductory programming\", \"Created short practice exercises\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Peer Tutor</title>\n<organization>Oak Ridge University<"
   },
-  "3fbea9d60a62abac": {
+  "b01acb5629897b97": {
     "reply": "{\"bullets\": [\"Built the app's screens in Kotlin\", \"Called a public recipe API to search meals\", \"Tested the meal search flow on an emulator\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Meal Planner App</title>\n<organization>Mobile developm"
   },
-  "3aebd0373d026ca3": {
+  "48a9ace24342ce55": {
     "reply": "{\"bullets\": [\"Tested computer lab software after updates\", \"Recorded steps to reproduce repeat problems\", \"Helped students connect to the campus network\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Technology Assistant</title>\n<organization>Southwest T"
   },
-  "a0baa14e65ada083": {
+  "9d8dbf45fdabc936": {
     "reply": "{\"bullets\": [\"Wrote manual test cases for a signup form\", \"Automated two browser checks with Selenium\", \"Reported failures with screenshots\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Web Form Test Suite</title>\n<organization>QA class</or"
   },
-  "2bf2a0167dd2721e": {
+  "161f5c7392e9605e": {
     "reply": "{\"bullets\": [\"Checked a shared survey dataset for duplicate records\", \"Summarized missing responses for the research lead\", \"Entered survey responses into the shared dataset\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Research Assistant</title>\n<organization>Green Valley "
   },
-  "7dc2f1b4a8fcec83": {
+  "27dcdaced483fdfd": {
     "reply": "{\"bullets\": [\"Designed relational tables for books and borrowers\", \"Wrote SQL joins and aggregate queries\", \"Loaded sample data to test the database\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Library Database</title>\n<organization>Database system"
   },
-  "ac950766e2738296": {
+  "92c1d0577d420e22": {
     "reply": "{\"bullets\": [\"Rewrote the club's setup instructions\", \"Interviewed contributors about confusing setup steps\", \"Added examples for new members\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Documentation Volunteer</title>\n<organization>Open Sou"
   },
-  "478d5c7f1c791554": {
+  "40b6f924d2c57d2c": {
     "reply": "{\"bullets\": [\"Documented the endpoints of a class project's API\", \"Organized the guide's examples by task\", \"Checked documented commands with a test account\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>API Guide</title>\n<organization>Programming course</or"
   },
-  "1f8ba9da7cace01f": {
+  "595c1e8c84f416f5": {
     "reply": "{\"bullets\": [\"Removed missing values from a public housing dataset\", \"Trained a linear regression baseline\", \"Compared predicted and actual prices to evaluate the model\", \"Described the model's limitations in the report\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>House Price Model</title>\n<organization>Machine learni"
   },
-  "291be22d972954cb": {
+  "d8c9e87436b696d2": {
     "reply": "{\"bullets\": [\"Troubleshot printer problems with lab users\", \"Logged incidents in a ticket system\", \"Followed a checklist before replacing equipment\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Computer Lab Monitor</title>\n<organization>Westfield U"
   },
-  "0e866d92d3db0bdb": {
+  "706d954f217d468b": {
     "reply": "{\"bullets\": [\"Organized daily activities for children\", \"Explained activity rules clearly\", \"Kept attendance records\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Camp Counselor</title>\n<organization>City Youth Progra"
   },
-  "fda6e90876770a93": {
+  "5ffc68f1a56ed030": {
     "reply": "{\"bullets\": [\"Implemented player movement in C#\", \"Created three puzzle levels\", \"Tested collisions and fixed the bugs found\", \"Collaborated with a classmate on art assets\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Puzzle Platformer</title>\n<organization>Unity project<"
   },
-  "9d66abbb9389f4b6": {
+  "c87d38804438f41d": {
     "reply": "{\"bullets\": [\"Protected customer payment information at the register\", \"Balanced the register at closing\", \"Processed customer purchases\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Cashier</title>\n<organization>Campus Market</organizat"
   },
-  "7d28d998a6b0d7fa": {
+  "4eb79613e7f769e2": {
     "reply": "{\"bullets\": [\"Built a Python tool to track monthly expenses\", \"Stored expense records in SQLite\", \"Added a summary of spending by category\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Budget Tracker</title>\n<organization>Personal project<"
   },
-  "7dc8c02d6e865b03": {
+  "29f16ead121a7a67": {
     "reply": "{\"bullets\": [\"Compared engagement between two social media post formats\", \"Tracked post clicks in a spreadsheet\", \"Scheduled social media posts for the club\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Marketing Volunteer</title>\n<organization>Student Entr"
   },
-  "2a48f845fc23ac0a": {
+  "b4bccbb4223e4b01": {
     "reply": "{\"bullets\": [\"Analyzed a sample email campaign\", \"Calculated the campaign's open and click rates\", \"Presented two recommendations based on the analysis\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Campaign Report</title>\n<organization>Marketing analyt"
   },
-  "a410c7d88d53c2a9": {
+  "eceb6508c2f2ad0b": {
     "reply": "{\"bullets\": [\"Documented equipment issues in the engineering lab\", \"Prepared circuit components for labs\", \"Helped students read multimeter values\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Engineering Lab Assistant</title>\n<organization>Techni"
   },
-  "a9890de9faafccb1": {
+  "69f3f948a5c73492": {
     "reply": "{\"bullets\": [\"Programmed an Arduino to read temperature sensor values\", \"Displayed sensor readings on a small screen\", \"Recorded test results\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Temperature Monitor</title>\n<organization>Embedded sys"
   },
-  "17e3be480329d0ae": {
+  "10fbf0814538ce15": {
     "reply": "{\"bullets\": [\"Updated donor contact records\", \"Showed volunteers how to use the scheduling site\", \"Organized volunteer signups\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Volunteer Coordinator</title>\n<organization>Neighborho"
   },
-  "5c04a2361b527702": {
+  "1ea357452f199dcf": {
     "reply": "{\"bullets\": [\"Updated event information on the pantry's WordPress site\", \"Fixed broken links\", \"Checked the pages on a phone\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Pantry Website Update</title>\n<organization>Volunteer "
   },
-  "b74b52c0dc5b4200": {
+  "530fbd9efc1904d8": {
     "reply": "{\"bullets\": [\"Trained two new employees\", \"Helped customers find course materials\", \"Updated shelf inventory\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Retail Associate</title>\n<organization>Campus Bookstor"
   },
-  "4e545d5f814a1248": {
+  "4a4cac79e5cae46f": {
     "reply": "{\"bullets\": [\"Built a command-line Python program for homework reminders\", \"Stored reminders in a JSON file\", \"Tested adding and deleting reminders\"]}",
     "kind": "json:bullets",
     "prompt_start": "Write resume bullets for the entry below, based on the facts the student gave in their own words.\n\n<title>Homework Reminder</title>\n<organization>Intro programm"
@@ -399,12 +399,12 @@
     "kind": "json:contact,education,experience,projects,skills,other_sections",
     "prompt_start": "Split the resume text below into structured fields.\n\n<resume>\nJordan Lee\njordan.lee@example.edu | 555-0102\n\nEDUCATION\nNorth Valley University, B.S. Information "
   },
-  "40dbec1132b59b1d": {
+  "3b006349635a8bc7": {
     "reply": "{\"bullets\": [\"Organized circulation records for the University Library\", \"Answered research and service questions from students\", \"Analyzed records with Excel filters and pivot tables\"]}",
     "kind": "json:bullets",
     "prompt_start": "Rewrite the resume bullets below so they are clearer and stronger. The existing bullets are your only source of facts.\n\n<bullets>\n- organized circulation record"
   },
-  "b7d80fa62472c01c": {
+  "4bd9258def87e332": {
     "reply": "{\"bullets\": [\"Cleaned a small CSV dataset to prepare it for analysis\", \"Built charts of book trends in Tableau\", \"Presented findings from the analysis to the class\"]}",
     "kind": "json:bullets",
     "prompt_start": "Rewrite the resume bullets below so they are clearer and stronger. The existing bullets are your only source of facts.\n\n<bullets>\n- cleaned a small CSV dataset\n"

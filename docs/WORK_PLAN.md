@@ -6,7 +6,7 @@ The project is split into six areas, one per team member, with the stories for e
 
 ## Where the project stands (Nov 29, 2026)
 
-The app runs locally end to end: a React frontend backed by a FastAPI server. The original Streamlit app was retired on Nov 28. 82 backend tests and a 57-check browser walkthrough pass without an API key (re-run Nov 29).
+The app runs locally end to end: a React frontend backed by a FastAPI server. The original Streamlit app was retired on Nov 28. 85 backend tests and a 62-check browser walkthrough pass without an API key (re-run Nov 29).
 
 - **Done:** 20 synthetic resumes for the test plan (E1). React app with upload preview, results, history, primary resume, and saved job descriptions (B1 to B7). Model-graded job alignment, 0-100 or -1 when it can't grade (B3). CI builds the frontend (B9). A 57-check browser walkthrough, `npm run e2e`, passes without a key (B8, full real-key run still open). **First real-API runs on Nov 28:** the smoke test (L1) and a full evaluation (E2, `evaluation/e2/`): clarity 0.63 to 0.78, alignment 72.5 to 74.9.
 - **Still open:** about a quarter of rewritten bullets **add unstated claims in plain words** that the rule-based fact guard can't see (L2, L4, E4). Job matching is still **untrained** (no postings in `data/`). The clarity score, fact guard, alignment score, and score bands have **not been checked against human judgment** (E3, E4, E9).
@@ -38,9 +38,10 @@ Jason worked on open stories in every area on one branch, ahead of owners being 
 | L1 | Done on Nov 28. `python -m resume_maxxer.smoke` passed 6/6 against the real API with Jason's key (about $0.08). The draft rewrite added an unstated detail ("maintaining orderly data for day-to-day reference"), which L2 and L4 should look at. |
 | L3 | Done for the rule-based guard. `evaluation/factcheck_set.json` has 40 bullets, 20 with one planted claim (labels by construction; teammates should check them). `python -m evaluation.measure_factcheck`: catches 100% of planted numbers and tool names, 0% of planted claims in plain words, no false alarms. |
 | L4 | `llm.judge_claims` and `unsupported_claims(..., judge=True)`; on in the app only with `RESUME_MAXXER_JUDGE=1`. Measure with `measure_factcheck --judge` once there is a key. **Not measured.** |
-| L6 | Every evaluation reports `usage` (calls, input and output tokens). A dollar estimate appears when `RESUME_MAXXER_PRICE_INPUT` and `_OUTPUT` are set. Needs a real run for numbers. |
-| L7 | `python -m evaluation.alignment_checks stability` (10 cases x 3 runs, plus three junk inputs that should get -1). Needs a key. |
-| L2, L5 | Need people reading model output. Not started. |
+| L6 | Every evaluation reports `usage` (calls, input and output tokens). A dollar estimate appears when `RESUME_MAXXER_PRICE_INPUT` and `_OUTPUT` are set. Needs a real run for numbers. Dec 6 (Prakhar): `python -m evaluation.compare_runs A.csv B.csv` puts two runs side by side (model, tokens, cost, metric means); no model calls. Needs a second real run on a cheaper model. |
+| L7 | `python -m evaluation.alignment_checks stability` (10 cases x 3 runs, plus three junk inputs that should get -1). Needs a key. Exact commands for the key runs: `docs/KEY_RUNS.md`. |
+| L2 | Fix written Dec 6 (Prakhar): `BULLET_RULES` no longer lets the posting supply facts and bans added purpose clauses and stronger verbs. **Not measured with the real model yet.** Log of invented details and what is left: `docs/L2_PROMPT_LOG.md`. |
+| L5 | Dec 6 (Prakhar): `python -m evaluation.advice_review make` writes advice for 5 drafts and a sheet per rater (`useful_yes_no`); `check` reports whether both raters gave at least 4 of 5. A rule-based check counts how many lines the advice quotes really appear in the resume. Rubric: `docs/RATING_RUBRICS.md`. **Needs the real model to make the advice and two teammates to rate it. Not measured.** |
 | M3 | Done on synthetic data. `python -m evaluation.calibrate_bands`; `BANDS` are now 0.021 / 0.07 (Youden J 0.82). The old 0.15 / 0.30 labeled every synthetic resume Weak. Re-run after M2. |
 | M4 | Done. C++, C#, F#, .NET, ASP.NET, Node.js, Vue.js and Next.js are kept as tokens and shown with their usual spelling; seven synonyms added. With tests. |
 | M5 | Done. When alignment is -1, missing keywords come from wording overlap (ranked with trained IDF weights when a vectorizer exists, with posting boilerplate filtered out), and the Results page says where they came from. |
@@ -76,7 +77,7 @@ The week 1 checkpoint slipped: there has been no run with the real key yet. L1 a
 
 | Area | Stories | Owner | Main files |
 | --- | --- | --- | --- |
-| LLM and truthfulness | L1 to L7 | _unassigned_ | `llm.py`, `factcheck.py` |
+| LLM and truthfulness | L1 to L7 | Prakhar Sahu | `llm.py`, `factcheck.py` |
 | Job matching and training data | M1 to M7 | _unassigned_ | `similarity.py`, `train.py`, `data/` |
 | Draft parsing and DOCX template | T1 to T8 | _unassigned_ | `parser.py`, `docx_export.py` |
 | Web experience | W1 to W8 | Dominic Vicente | `frontend/src/pages/`, `frontend/src/components/` |
@@ -143,7 +144,7 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | W5 | 3 | As a presenter, the demo runs smoothly. | A scripted demo path with prepared resume files and saved job descriptions, loading states for every wait, and no raw error traces anywhere. | Done (Nov 29). Demo script, prepared .txt/.docx/.pdf resumes, example job descriptions, no raw errors anywhere, and `npm run demo:check` to rehearse (9/9 in stand-in mode). Rehearse once with the real key. |
 | W6 | 3 | As a student, I know where my resume goes and what's kept. | A notice before the first evaluation says the text goes to the LLM provider and that history stays on this device. The History page has a "Clear all my data" button. | Done (Nov 28). Notice acknowledged before the first evaluation; Clear all my data removes every `resume-maxxer.*` key. Both in the e2e walkthrough. |
 | W7 | 3 | As a student on a phone or using a keyboard, the app still works. | Every page is checked at phone width and with keyboard only. The preview window and confirm dialogs work with Escape and Tab. | Done (Nov 29). Skip link; focus moves to each new page's heading; the preview window traps Tab and returns focus; the download menu and bullet edits work by keyboard (Escape cancels); confirm dialogs are the browser's own. At 390 px the header fits and buttons are at least 40 px tall. Six new e2e checks (57 in all). |
-| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets`. Until then the app only improves existing drafts. | To do |
+| W8 | stretch | As a student, I can build a resume from scratch in the React app. | The Create questionnaire is rebuilt in React from the retired Streamlit version (`resume_maxxer/ui/create.py` in git history before Nov 28). Needs a `POST /api/draft` route around `llm.draft_bullets`. Until then the app only improves existing drafts. | Done (Dec 1, Dominic). Create page: a questionnaire (contact, education, experience, projects, skills, optional job), `POST /api/draft` (one model call per entry, facts kept as written without a key), a review where each bullet can be edited or removed with the fact and clarity checks, and Download PDF (Word and text behind the arrow). Answers and the draft survive a reload. Five e2e checks and three backend tests; checked once with the real key. |
 
 ## Evaluation and integration
 
@@ -200,7 +201,7 @@ Everyone: branch from `main`, open a pull request, get one review from the perso
 | Not enough job postings, or terms forbid using them | Untrained scoring still works, and TF-IDF is now secondary. Report it as a limitation rather than scraping against terms. |
 | A very large upload exhausts server memory | T8 adds parse limits. For the demo, run the server on a machine with spare RAM. |
 | A student clears their browser and loses history | History on the device is a deliberate privacy choice. W6 says so on screen. |
-| Retiring Streamlit dropped resume creation, which the tagline promises | Decide this week: give W8 an owner, or present creation as future work and say so on the slides. |
+| Retiring Streamlit dropped resume creation, which the tagline promises | Resolved Dec 1: W8 rebuilt creation in React (the Create page). |
 | The before/after difference is small | Report it honestly. The human ratings (E3, E4, E9) say more than the automatic scores. |
 | Short week 2 | Feature freeze on Nov 29 holds even if a story slips. Unfinished stories move to stretch. |
 

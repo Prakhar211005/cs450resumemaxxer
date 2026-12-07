@@ -47,6 +47,9 @@ page.on("requestfailed", (r) => consoleErrors.push(`requestfailed: ${r.method()}
 let evaluateRequests = 0;
 page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/api/evaluate") && evaluateRequests++);
 page.on("dialog", (d) => d.accept()); // confirm() for deletes/scrap
+// Keep file-chooser interception on from the start: turning it on inside
+// Promise.all([waitForEvent("filechooser"), press]) can lose the race with the keypress.
+page.on("filechooser", () => {});
 
 const go = (p) => page.goto(APP + p, { waitUntil: "networkidle" });
 const evaluateBtn = () => page.getByRole("button", { name: "Evaluate resume" });
@@ -498,6 +501,65 @@ await check("W7: after a page change, focus is on the new page's heading", async
   await page.waitForFunction(() => document.activeElement?.tagName === "H1", null, { timeout: 3000 });
 });
 
+// --- W8: create a resume from scratch ------------------------------------
+await check("W8: Create is in the nav and Build resume says what's missing", async () => {
+  await page.getByRole("link", { name: "Create", exact: true }).click();
+  await page.waitForURL(/\/create$/);
+  expect(await page.getByRole("button", { name: "Build resume" }).isDisabled(), "Build should be disabled on an empty form");
+  expect(await page.locator("#build-help").getByText(/enter your full name and describe at least one/).isVisible(), "missing-step hint not shown");
+});
+await check("W8: the questionnaire builds a resume to review", async () => {
+  await page.getByLabel("Full name (required)").fill("Sam Rivera");
+  await page.getByLabel("Email").fill("sam.rivera@example.edu");
+  await page.getByLabel("School").fill("North Valley University");
+  await page.getByLabel("Degree and major").fill("B.S. Biology");
+  await page.getByLabel("Role").fill("Lab Assistant");
+  await page.getByLabel("Organization").fill("Biology Department");
+  await page.getByLabel(/What did you do/).fill("cleaned and sorted glassware\nlogged 40 samples a week");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await page.locator("#projects-0-title").fill("Pond Water Study");
+  await page.locator("#projects-0-facts").fill("measured pH at three ponds");
+  await page.getByLabel("Skills, separated by commas").fill("Excel, pipetting");
+  await page.getByRole("button", { name: "Build resume" }).click();
+  await page.getByRole("heading", { name: "Your new resume" }).waitFor({ timeout: 120000 });
+  expect(await page.getByRole("heading", { name: /Lab Assistant/ }).isVisible(), "experience missing from the review");
+  expect(await page.getByRole("heading", { name: /Pond Water Study/ }).isVisible(), "project missing from the review");
+  if (!WITH_KEY) {
+    expect(await page.locator(".drafted-bullet").getByText("logged 40 samples a week", { exact: true }).isVisible(), "without a key the facts should be the bullets");
+    expect(await page.getByText(/No Anthropic API key is set, so your bullets are your facts/).isVisible(), "no-key warning missing");
+  }
+});
+await check("W8: editing a drafted bullet re-checks it and flags a new number", async () => {
+  const first = page.locator(".drafted-bullet").first();
+  await first.getByRole("button", { name: "Edit" }).click();
+  await first.locator("textarea").fill("Cleaned and sorted glassware for 12 lab sections");
+  await first.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Cleaned and sorted glassware for 12 lab sections").waitFor();
+  expect(await page.getByText(/"12" isn't in what you wrote/).isVisible(), "new number not flagged");
+});
+await check("W8: Download PDF builds the created resume with the edited bullet", async () => {
+  const [request, download] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/export/pdf")),
+    page.waitForEvent("download", { timeout: 15000 }),
+    page.getByRole("button", { name: "Download PDF" }).click(),
+  ]);
+  const sent = JSON.parse(request.postData()).resume;
+  expect(sent.contact.name === "Sam Rivera", "name missing from the download");
+  expect(sent.experience[0].bullets[0] === "Cleaned and sorted glassware for 12 lab sections", "edited bullet not in the download");
+  expect(sent.projects[0].title === "Pond Water Study", "project missing from the download");
+  const saved = path.join(SHOTS, "created.pdf");
+  await download.saveAs(saved);
+  expect(fs.readFileSync(saved).subarray(0, 4).toString() === "%PDF", "not a PDF");
+  await page.screenshot({ path: path.join(SHOTS, "10-create-review.png"), fullPage: true });
+});
+await check("W8: the drafted resume survives a reload, and Edit answers keeps them", async () => {
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByText("Cleaned and sorted glassware for 12 lab sections").waitFor();
+  await page.getByRole("button", { name: "Edit answers" }).click();
+  expect((await page.getByLabel("Full name (required)").inputValue()) === "Sam Rivera", "answers lost");
+  await page.screenshot({ path: path.join(SHOTS, "11-create-form.png"), fullPage: true });
+});
+
 // --- 7. Edge pages ------------------------------------------------------
 await check("Unknown submission id shows Not found", async () => {
   await go("/results/does-not-exist");
@@ -513,7 +575,7 @@ await check("No sideways scrolling at phone width on any page", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   const lastId = await page.evaluate(() => JSON.parse(localStorage.getItem("resume-maxxer.history"))[0].id);
   const bad = [];
-  for (const p of ["/", "/upload", "/history", "/prompts", `/results/${lastId}`]) {
+  for (const p of ["/", "/upload", "/create", "/history", "/prompts", `/results/${lastId}`]) {
     await go(p);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (over > 0) bad.push(`${p} (+${over}px)`);

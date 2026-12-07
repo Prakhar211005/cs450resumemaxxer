@@ -34,6 +34,7 @@ export default function WelcomePage() {
       </div>
       <div className="actions">
         <Link to="/upload" className="button primary">Get started</Link>
+        <Link to="/create" className="button">Create a resume from scratch</Link>
         <Link to="/history" className="button">View past submissions</Link>
       </div>
     </section>

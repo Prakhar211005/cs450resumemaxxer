@@ -371,3 +371,25 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
   .results-actions .split-button { width: 100%; }
   .results-actions .split-main { flex: 1; }
 }
+
+/* --- W8: Create a resume from scratch --- */
+.text-input {
+  width: 100%; padding: 0.55rem 0.7rem;
+  border: 1px solid var(--field-border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.text-input:focus {
+  outline: none; border-color: var(--field-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus) 20%, transparent);
+}
+.create-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.create-form fieldset { margin: 0; display: grid; gap: 0.85rem; min-width: 0; }
+.create-form legend { font-weight: 600; padding: 0 0.35rem; }
+.create-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
+.create-group { display: grid; gap: 0.75rem; }
+.create-group h2, .create-group p { margin: 0; }
+.create-entry { margin: 0; }
+.create-form > .button, .create-group > .button { justify-self: start; }
+.drafted-list { list-style: none; margin: 0.5rem 0 0.75rem; padding: 0; display: grid; gap: 0.75rem; }
+.drafted-bullet { display: grid; gap: 0.35rem; padding-left: 0.9rem; border-left: 2px solid var(--accent-soft); }
+.facts-used { margin-top: 0.25rem; }

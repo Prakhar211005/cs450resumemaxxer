@@ -15,6 +15,6 @@
     "skills": ["SQL", "Excel", "Tableau"],
     "other_sections": []
   },
-  "40dbec1132b59b1d": ["Organized circulation records for the University Library", "Answered research and service questions from students", "Analyzed records with Excel filters and pivot tables"],
-  "b7d80fa62472c01c": ["Cleaned a small CSV dataset to prepare it for analysis", "Built charts of book trends in Tableau", "Presented findings from the analysis to the class"]
+  "3b006349635a8bc7": ["Organized circulation records for the University Library", "Answered research and service questions from students", "Analyzed records with Excel filters and pivot tables"],
+  "4bd9258def87e332": ["Cleaned a small CSV dataset to prepare it for analysis", "Built charts of book trends in Tableau", "Presented findings from the analysis to the class"]
 }

@@ -362,3 +362,44 @@ def test_claude_api_errors_reach_the_student_in_plain_words(monkeypatch):
     message = str(info.value)
     assert message == "The AI model returned an error (code 500). Try again in a minute."
     assert "{" not in message and "LLM" not in message
+
+
+DRAFT_ANSWERS = {
+    "contact": {"name": "Sam Rivera", "email": "sam@example.edu", "phone": "", "links": []},
+    "education": [{"school": "North Valley University", "degree": "B.S. Biology", "dates": "2027", "details": ""}],
+    "experience": [
+        {"title": "Lab Assistant", "organization": "Biology Dept", "dates": "2025", "facts": ["cleaned glassware", "logged samples"]}
+    ],
+    "projects": [],
+    "skills": ["Excel"],
+}
+
+
+def test_draft_builds_a_resume_from_answers(fake_llm):
+    """W8: facts become bullets through the model, each with fact and clarity checks."""
+    response = TestClient(api.app).post("/api/draft", json={"resume": DRAFT_ANSWERS, "job_description": ""})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["resume"]["contact"]["name"] == "Sam Rivera"
+    entry = body["entries"][0]
+    assert entry["section"] == "Experience" and entry["bullets"]
+    assert {"text", "flags", "issues"} <= set(entry["bullets"][0])
+    assert body["resume"]["experience"][0]["bullets"] == [b["text"] for b in entry["bullets"]]
+    # The drafted resume exports as a PDF.
+    pdf = TestClient(api.app).post("/api/export/pdf", json={"resume": body["resume"]})
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+
+
+def test_draft_without_a_key_keeps_the_facts(no_llm):
+    response = TestClient(api.app).post("/api/draft", json={"resume": DRAFT_ANSWERS})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["resume"]["experience"][0]["bullets"] == ["cleaned glassware", "logged samples"]
+    assert any("No Anthropic API key" in w for w in body["warnings"])
+
+
+def test_draft_rejects_answers_with_no_name_or_facts():
+    answers = {**DRAFT_ANSWERS, "contact": {"name": " "}, "experience": [{"title": "", "facts": []}]}
+    response = TestClient(api.app).post("/api/draft", json={"resume": answers})
+    assert response.status_code == 400
+    assert "full name" in response.json()["detail"] and "at least one" in response.json()["detail"]
