@@ -4,7 +4,15 @@ Nothing in `job_postings/` or `resumes/` is committed (see `.gitignore`). Each p
 
 ## `job_postings/`: training corpus for job matching
 
-One posting per `.txt` file, plain text, any file name. Aim for a few hundred entry-level and internship postings across the majors we target.
+One posting per `.txt` file, plain text, any file name. Aim for at least 100 entry-level and internship postings across the majors we target.
+
+Fetch (needs a free key from https://developer.usajobs.gov/apirequest/; set `USAJOBS_API_KEY` and `USAJOBS_EMAIL` first):
+
+```
+python -m resume_maxxer.fetch_postings --target 100
+```
+
+This writes one `.txt` per posting plus `_manifest.json` (date, counts, terms link). Federal postings are more formal than private-sector internships, so say so in the report.
 
 Train with:
 
@@ -24,7 +32,7 @@ Write down where it came from and its license or terms of use in this file, so t
 
 | Source | What | Added by | Terms |
 | --- | --- | --- | --- |
-| _none yet_ | | | |
+| USAJOBS Search API (`data.usajobs.gov`), hiring paths `student` and `graduates` | Federal student and recent-graduate job announcements, as plain text | _Add your name and the date when you run it_ | OPM "Public Data": copying, storing, analyzing and redistributing are allowed; attribution to USAJOBS is encouraged; do not present it as official. https://developer.usajobs.gov/guides/terms-of-service |
 
 ## Hand-labeled resumes for parser scoring (T1)
 
