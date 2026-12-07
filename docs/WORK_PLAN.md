@@ -46,7 +46,8 @@ Jason worked on open stories in every area on one branch, ahead of owners being 
 | M4 | Done. C++, C#, F#, .NET, ASP.NET, Node.js, Vue.js and Next.js are kept as tokens and shown with their usual spelling; seven synonyms added. With tests. |
 | M5 | Done. When alignment is -1, missing keywords come from wording overlap (ranked with trained IDF weights when a vectorizer exists, with posting boilerplate filtered out), and the Results page says where they came from. |
 | M7 | `python -m evaluation.alignment_checks length` cuts postings to 25/50/100/200 characters. Needs a key and real postings. |
-| M1, M2, M6 | Need real postings and human ratings. The scripts above are ready for them. |
+| M1, M2 | Dec 6 (Prakhar): `python -m resume_maxxer.fetch_postings` builds the corpus from USAJOBS student and recent-graduate announcements (public-domain OPM data; terms recorded in `data/README.md`), then `python -m resume_maxxer.train`, then `python -m evaluation.compare_tfidf` for the before/after on the 20 synthetic cases. **The fetch needs a free USAJOBS API key and a network, so it has not been run: no postings are in `data/` yet.** Federal postings are more formal than private-sector internships; the report should say so. |
+| M6 | Needs human ratings (shared with E9). Not started. |
 | T1 | `python -m evaluation.score_parser` scores the parser against hand-written answer files in `data/resumes/`. The real-layout resumes still need collecting. |
 | T2 | Done for side-by-side columns: PDFs are read in layout mode, and a column gap is found and read one column at a time. Tested on a generated two-column PDF; check it on T1's real files. |
 | T3 | Done. `Resume.other_sections` keeps Awards, Certifications and other unknown sections, exports them in PDF, DOCX and text, and old saved resumes still load. **This changes `models.py`, the shared data model.** |
@@ -77,8 +78,8 @@ The week 1 checkpoint slipped: there has been no run with the real key yet. L1 a
 
 | Area | Stories | Owner | Main files |
 | --- | --- | --- | --- |
-| LLM and truthfulness | L1 to L7 | Prakhar Sahu | `llm.py`, `factcheck.py` |
-| Job matching and training data | M1 to M7 | _unassigned_ | `similarity.py`, `train.py`, `data/` |
+| LLM and truthfulness | L1 to L7 | Prakhar Sahu, Jason Zaelit | `llm.py`, `factcheck.py` |
+| Job matching and training data | M1 to M7 | Prakhar Sahu, Jason Zaelit | `similarity.py`, `train.py`, `data/` |
 | Draft parsing and DOCX template | T1 to T8 | _unassigned_ | `parser.py`, `docx_export.py` |
 | Web experience | W1 to W8 | Dominic Vicente | `frontend/src/pages/`, `frontend/src/components/` |
 | Evaluation and integration | E1 to E9 | Titus | `evaluation/`, `metrics.py`, CI, report |
