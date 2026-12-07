@@ -37,6 +37,10 @@ Grade how well the resume fits the job description with the same rubric the mode
 
 Write a whole number. If the resume or posting can't fairly be graded, write -1.
 
+## Writing advice (L5): `advice_<rater>.csv`, yes or no
+
+Made by `python -m evaluation.advice_review make` (needs the real model) for five drafts, for two raters (`rater_a`, `rater_b`). Read the resume and the job, then the advice, and answer `yes` in `useful_yes_no` only if you would act on it for this draft. Answer `no` if it is generic (it would fit any resume), points at lines that are not in the resume, or tells the student to claim something the draft does not say. Put what was missing or wrong in `note`. When both sheets are filled in, run `python -m evaluation.advice_review check`: the bar is at least 4 yes out of 5 from both raters.
+
 ## What `agree` reports
 
 - **Between raters:** Spearman correlation for clarity and alignment, Cohen's kappa for factual yes/no. Roughly, above 0.6 is good agreement and below 0.4 means the rubric needs work.
